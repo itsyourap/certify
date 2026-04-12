@@ -106,16 +106,46 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
       <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
 
       {/* Zoom */}
-      <div className="flex items-center gap-1 shrink-0">
-        <Button variant="ghost" size="sm" onClick={handleZoomOut} title="Zoom out">−</Button>
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          onClick={handleZoomOut}
+          title="Zoom out"
+          className="text-gray-500 hover:text-gray-800 transition-colors"
+          aria-label="Zoom out"
+        >
+          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0zM8 11h6" />
+          </svg>
+        </button>
+        <input
+          type="range"
+          min={10}
+          max={400}
+          step={5}
+          value={Math.round(zoom * 100)}
+          onChange={(e) => useEditorStore.getState().setZoom(Number(e.target.value) / 100)}
+          className="w-24 h-1.5 accent-blue-500 cursor-pointer"
+          title={`Zoom: ${Math.round(zoom * 100)}%`}
+        />
+        <button
+          onClick={handleZoomIn}
+          title="Zoom in"
+          className="text-gray-500 hover:text-gray-800 transition-colors"
+          aria-label="Zoom in"
+        >
+          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0zM11 8v6M8 11h6" />
+          </svg>
+        </button>
         <button
           onClick={handleZoomReset}
-          className="text-xs text-gray-600 w-12 text-center hover:text-gray-900"
-          title="Reset zoom"
+          className="text-xs text-gray-500 w-10 text-center hover:text-gray-900 tabular-nums"
+          title="Reset zoom to 100%"
         >
           {Math.round(zoom * 100)}%
         </button>
-        <Button variant="ghost" size="sm" onClick={handleZoomIn} title="Zoom in">+</Button>
       </div>
 
       {/* Delete selected */}
