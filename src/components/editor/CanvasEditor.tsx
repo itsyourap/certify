@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useLayoutEffect, useRef } from "react"
 import type { Placeholder, ResizeHandle } from "@certify/types"
 import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useEditorStore } from "@certify/lib/store/editorStore"
@@ -182,9 +182,11 @@ export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
   const rafRef = useRef<number>(0)
   const bgRef = useRef<HTMLImageElement | null>(null)
   const panDragRef = useRef<PanDrag | null>(null)
-  // Updated every render so the RAF loop always sees the latest bitmaps
+  // Kept in sync via useLayoutEffect so the RAF loop always sees the latest bitmaps
   const pdfBitmapsRef = useRef<Record<number, ImageBitmap>>({})
-  pdfBitmapsRef.current = pdfBitmaps
+  useLayoutEffect(() => {
+    pdfBitmapsRef.current = pdfBitmaps
+  }, [pdfBitmaps])
 
   // Read store state in RAF — avoid subscribing to avoid per-frame re-renders
   const config = useTemplateStore((s) => s.config)
@@ -586,7 +588,7 @@ export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
     canvasRef.current!.style.cursor = cfg ? "crosshair" : "default"
   }
 
-  const handleMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseUp = () => {
     // End pan drag
     if (panDragRef.current) {
       panDragRef.current = null

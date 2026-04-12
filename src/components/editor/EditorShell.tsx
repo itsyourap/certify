@@ -46,7 +46,6 @@ export function EditorShell() {
       const arrayBuffer = await templateFile.arrayBuffer()
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
       const page = await pdf.getPage(pageNum)
-      const viewport = page.getViewport({ scale: 1 })
       const scale = 2
       const scaledViewport = page.getViewport({ scale })
 

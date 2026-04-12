@@ -52,7 +52,7 @@ export function computeTextLayout(
   opts: TextLayoutOptions
 ): TextLayoutResult {
   const { text, boxWidth, boxHeight, lineSpacing, autoFit, bold, italic, fontFamily } = opts
-  let fontSize = opts.fontSize
+  const fontSize = opts.fontSize
 
   const measure = (size: number) => {
     ctx.font = buildCssFont(bold, italic, size, fontFamily)

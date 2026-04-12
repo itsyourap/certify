@@ -20,7 +20,7 @@ export async function initCanvasKit(): Promise<any> {
   return ckInstance
 }
 
-import type { Placeholder, TemplateConfig } from "@certify/types"
+import type { TemplateConfig } from "@certify/types"
 import { computeTextLayout } from "./textLayout"
 
 /**

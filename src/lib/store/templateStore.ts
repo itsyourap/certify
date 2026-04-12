@@ -64,11 +64,7 @@ export const useTemplateStore = create<TemplateStore>((set, get) => ({
       }
     }),
 
-  loadConfig: (config) =>
-    set((state) => {
-      // Keep the existing file/url, just replace the config
-      return { config }
-    }),
+  loadConfig: (config) => set({ config }),
 
   reset: () => {
     const prev = get().templateObjectUrl

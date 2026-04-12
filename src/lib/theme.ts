@@ -1,19 +1,16 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 const STORAGE_KEY = "certify-theme"
 
 export function useTheme() {
-  const [dark, setDark] = useState(false)
-
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-    const isDark = stored === "dark" || (stored === null && prefersDark)
-    setDark(isDark)
-    document.documentElement.classList.toggle("dark", isDark)
-  }, [])
+  // Read the class that was applied by the inline FOUC-prevention script in layout.tsx.
+  // This avoids a setState-in-effect pattern while staying in sync with the DOM.
+  const [dark, setDark] = useState(() => {
+    if (typeof window === "undefined") return false
+    return document.documentElement.classList.contains("dark")
+  })
 
   const toggle = () => {
     const next = !dark
