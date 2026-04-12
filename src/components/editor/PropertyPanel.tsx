@@ -1,18 +1,12 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
 import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useEditorStore } from "@certify/lib/store/editorStore"
 import { Button } from "@certify/components/ui/Button"
 import { Input } from "@certify/components/ui/Input"
 import { ColorPicker } from "@certify/components/ui/ColorPicker"
 import { FontPicker } from "@certify/components/ui/FontPicker"
-import { computeTextLayout } from "@certify/lib/rendering/textLayout"
 import type { Placeholder } from "@certify/types"
-
-const PREVIEW_W = 240
-const PREVIEW_H = 96
-const PREVIEW_PAD = 10
 
 export function PropertyPanel() {
   const selectedId = useEditorStore((s) => s.selectedId)
@@ -21,82 +15,7 @@ export function PropertyPanel() {
   // causes useSyncExternalStore to loop endlessly.
   const config = useTemplateStore((s) => s.config)
   const selected = config?.placeholders.find((p) => p.id === selectedId) ?? null
-
-  const [previewText, setPreviewText] = useState("Sample Text")
-  const previewCanvasRef = useRef<HTMLCanvasElement>(null)
-
-  useEffect(() => {
-    const canvas = previewCanvasRef.current
-    if (!canvas || !selected) return
-
-    const ctx = canvas.getContext("2d")
-    if (!ctx) return
-
-    const W = PREVIEW_W
-    const H = PREVIEW_H
-    const PAD = PREVIEW_PAD
-    const boxW = W - PAD * 2
-    const boxH = H - PAD * 2
-
-    // Background
-    ctx.clearRect(0, 0, W, H)
-    ctx.fillStyle = "#f9fafb"
-    ctx.fillRect(0, 0, W, H)
-
-    // Dashed bounding box
-    ctx.strokeStyle = "#d1d5db"
-    ctx.lineWidth = 1
-    ctx.setLineDash([4, 2])
-    ctx.strokeRect(PAD + 0.5, PAD + 0.5, boxW, boxH)
-    ctx.setLineDash([])
-
-    const text = previewText.trim()
-    if (!text) return
-
-    const layout = computeTextLayout(ctx, {
-      text,
-      boxWidth: boxW,
-      boxHeight: boxH,
-      fontSize: selected.fontSize,
-      lineSpacing: selected.lineSpacing,
-      autoFit: selected.autoFit,
-      bold: selected.fontWeight === "bold",
-      italic: selected.fontStyle === "italic",
-      fontFamily: selected.fontFamily,
-    })
-
-    // ctx.font is already set by computeTextLayout
-    ctx.fillStyle = selected.fontColor
-    ctx.textBaseline = "top"
-
-    const lineH = layout.effectiveFontSize * selected.lineSpacing
-    const totalH = layout.lines.length * lineH
-
-    let startY: number
-    if (selected.verticalAlign === "top") {
-      startY = PAD
-    } else if (selected.verticalAlign === "bottom") {
-      startY = PAD + boxH - totalH
-    } else {
-      startY = PAD + (boxH - totalH) / 2
-    }
-
-    for (let i = 0; i < layout.lines.length; i++) {
-      const line = layout.lines[i]
-      const lineWidth = ctx.measureText(line).width
-
-      let lineX: number
-      if (selected.textAlign === "left") {
-        lineX = PAD
-      } else if (selected.textAlign === "right") {
-        lineX = PAD + boxW - lineWidth
-      } else {
-        lineX = PAD + (boxW - lineWidth) / 2
-      }
-
-      ctx.fillText(line, lineX, startY + i * lineH)
-    }
-  }, [selected, previewText])
+  const previewText = useEditorStore((s) => s.previewText)
 
   const update = (updates: Partial<Omit<Placeholder, "id">>) => {
     if (selectedId) useTemplateStore.getState().updatePlaceholder(selectedId, updates)
@@ -319,17 +238,13 @@ export function PropertyPanel() {
           <input
             type="text"
             value={previewText}
-            onChange={(e) => setPreviewText(e.target.value)}
-            placeholder="Type preview text…"
-            className="w-full text-sm border border-gray-200 rounded-md px-2 py-1.5 mb-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+            onChange={(e) => useEditorStore.getState().setPreviewText(e.target.value)}
+            placeholder="Type text to preview on canvas…"
+            className="w-full text-sm border border-gray-200 rounded-md px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
           />
-          <canvas
-            ref={previewCanvasRef}
-            width={PREVIEW_W}
-            height={PREVIEW_H}
-            className="block w-full rounded border border-gray-200"
-            style={{ imageRendering: "pixelated" }}
-          />
+          <p className="text-xs text-gray-400 mt-1.5">
+            Text is rendered inside the selected placeholder on the canvas.
+          </p>
         </section>
 
         {/* Delete */}

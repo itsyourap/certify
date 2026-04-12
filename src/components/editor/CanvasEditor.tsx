@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react"
 import type { Placeholder, ResizeHandle } from "@certify/types"
 import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useEditorStore } from "@certify/lib/store/editorStore"
+import { computeTextLayout } from "@certify/lib/rendering/textLayout"
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -306,6 +307,56 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
             ctx.lineWidth = 1.5
             ctx.strokeRect(pos.cx - hs / 2, pos.cy - hs / 2, hs, hs)
           }
+        }
+
+        // Preview text rendered inside the selected placeholder
+        const previewText = editorState.previewText
+        if (isSelected && previewText) {
+          const layout = computeTextLayout(ctx, {
+            text: previewText,
+            boxWidth: pw,
+            boxHeight: ph,
+            fontSize: p.fontSize,
+            lineSpacing: p.lineSpacing,
+            autoFit: p.autoFit,
+            bold: p.fontWeight === "bold",
+            italic: p.fontStyle === "italic",
+            fontFamily: p.fontFamily,
+          })
+
+          ctx.fillStyle = p.fontColor
+          ctx.textBaseline = "top"
+
+          const lineH = layout.effectiveFontSize * p.lineSpacing
+          const totalH = layout.lines.length * lineH
+
+          let startY: number
+          if (p.verticalAlign === "top") {
+            startY = py
+          } else if (p.verticalAlign === "bottom") {
+            startY = py + ph - totalH
+          } else {
+            startY = py + (ph - totalH) / 2
+          }
+
+          for (let li = 0; li < layout.lines.length; li++) {
+            const line = layout.lines[li]
+            const lw = ctx.measureText(line).width
+
+            let lineX: number
+            if (p.textAlign === "left") {
+              lineX = px
+            } else if (p.textAlign === "right") {
+              lineX = px + pw - lw
+            } else {
+              lineX = px + (pw - lw) / 2
+            }
+
+            ctx.fillText(line, lineX, startY + li * lineH)
+          }
+
+          // Restore baseline for subsequent draws
+          ctx.textBaseline = "alphabetic"
         }
       }
 

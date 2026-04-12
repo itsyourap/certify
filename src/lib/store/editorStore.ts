@@ -27,6 +27,8 @@ interface EditorStore {
   resizeOrigin: ResizeOrigin | null
   /** Normalized mouse position at drag/resize start */
   interactionStart: { normX: number; normY: number } | null
+  /** Preview text shown inside the selected placeholder on the canvas */
+  previewText: string
 
   select: (id: string | null) => void
   setMode: (mode: EditorMode) => void
@@ -39,6 +41,7 @@ interface EditorStore {
   startDrag: (normOffsetX: number, normOffsetY: number, normX: number, normY: number) => void
   startResize: (handle: ResizeHandle, origin: ResizeOrigin, normX: number, normY: number) => void
   endInteraction: () => void
+  setPreviewText: (text: string) => void
   reset: () => void
 }
 
@@ -55,6 +58,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   resizeHandle: null,
   resizeOrigin: null,
   interactionStart: null,
+  previewText: "",
 
   select: (id) => set({ selectedId: id }),
 
@@ -114,6 +118,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       interactionStart: null,
     }),
 
+  setPreviewText: (text) => set({ previewText: text }),
+
   reset: () =>
     set({
       selectedId: null,
@@ -126,5 +132,6 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       resizeHandle: null,
       resizeOrigin: null,
       interactionStart: null,
+      previewText: "",
     }),
 }))
