@@ -13,9 +13,10 @@ interface ToolbarProps {
   onUploadCsv: () => void
   onManageFonts: () => void
   onGenerate: () => void
+  onHowToUse: () => void
 }
 
-export function Toolbar({ onUploadTemplate, onUploadCsv, onManageFonts, onGenerate }: ToolbarProps) {
+export function Toolbar({ onUploadTemplate, onUploadCsv, onManageFonts, onGenerate, onHowToUse }: ToolbarProps) {
   const jsonInputRef = useRef<HTMLInputElement>(null)
 
   const config = useTemplateStore((s) => s.config)
@@ -212,6 +213,14 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onManageFonts, onGenera
 
       {/* Spacer */}
       <div className="flex-1" />
+
+      {/* How to use */}
+      <button
+        onClick={onHowToUse}
+        className="text-xs text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 underline underline-offset-2 transition-colors shrink-0 mr-2"
+      >
+        How to Use?
+      </button>
 
       {/* Theme toggle */}
       <button

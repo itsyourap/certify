@@ -8,12 +8,13 @@ import { TemplateUploader } from "@certify/components/upload/TemplateUploader"
 import { CsvUploader } from "@certify/components/upload/CsvUploader"
 import { FontUploader } from "@certify/components/upload/FontUploader"
 import { GenerationDialog } from "@certify/components/generation/GenerationDialog"
+import { HowToUseDialog } from "@certify/components/help/HowToUseDialog"
 import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useCsvStore } from "@certify/lib/store/csvStore"
 import { useEditorStore } from "@certify/lib/store/editorStore"
 import { Button } from "@certify/components/ui/Button"
 
-type ModalState = "none" | "template" | "csv" | "fonts" | "generate"
+type ModalState = "none" | "template" | "csv" | "fonts" | "generate" | "help"
 
 export function EditorShell() {
   const [modal, setModal] = useState<ModalState>("none")
@@ -81,6 +82,7 @@ export function EditorShell() {
         onUploadCsv={() => setModal("csv")}
         onManageFonts={() => setModal("fonts")}
         onGenerate={() => setModal("generate")}
+        onHowToUse={() => setModal("help")}
       />
 
       {/* Main content area */}
@@ -244,6 +246,12 @@ export function EditorShell() {
       {/* Generation dialog */}
       <GenerationDialog
         open={modal === "generate"}
+        onClose={() => setModal("none")}
+      />
+
+      {/* How to use dialog */}
+      <HowToUseDialog
+        open={modal === "help"}
         onClose={() => setModal("none")}
       />
     </div>
