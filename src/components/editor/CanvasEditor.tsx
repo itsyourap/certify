@@ -198,10 +198,14 @@ export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
 
   // ── Register @font-face for custom fonts so canvas ctx.font can use them ──
   useEffect(() => {
-    return useFontStore.subscribe(async (state) => {
-      for (const [id, font] of Object.entries(state.customFonts)) {
+    // Extracted so we can call it both immediately on mount AND on every
+    // subsequent store change. Two cases to handle:
+    //   1. Reload: IndexedDB hydration often completes before React commits
+    //      effects — the subscribe alone would miss those fonts entirely.
+    //   2. First load: user uploads a font mid-session — subscribe catches it.
+    async function registerFonts(fonts: Record<string, { id: string; format: string; data: ArrayBuffer }>) {
+      for (const [id, font] of Object.entries(fonts)) {
         const cssFamily = `custom-${id}`
-        // Skip if already registered
         if ([...document.fonts].some((f) => f.family === cssFamily)) continue
         const mime =
           font.format === "woff2" ? "font/woff2" :
@@ -218,6 +222,14 @@ export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
           URL.revokeObjectURL(url)
         }
       }
+    }
+
+    // Immediately register whatever is already in the store at mount time.
+    registerFonts(useFontStore.getState().customFonts)
+
+    // Also subscribe so fonts added or hydrated after mount are caught.
+    return useFontStore.subscribe((state) => {
+      registerFonts(state.customFonts)
     })
   }, [])
 
