@@ -672,7 +672,8 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
   }
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    if (e.ctrlKey || e.metaKey) {
+    const isPan = useEditorStore.getState().activeTool === "pan"
+    if (isPan || e.ctrlKey || e.metaKey) {
       e.preventDefault()
       const delta = e.deltaY > 0 ? 0.9 : 1.1
       useEditorStore.getState().setZoom(useEditorStore.getState().zoom * delta)
