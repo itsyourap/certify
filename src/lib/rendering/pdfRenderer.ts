@@ -1,0 +1,183 @@
+/**
+ * pdf-lib renderer for PDF certificate generation.
+ * Runs inside a Web Worker — do not import in React components.
+ */
+import { PDFDocument, rgb, StandardFonts, PDFFont } from "pdf-lib"
+import type { TemplateConfig, Placeholder } from "@certify/types"
+
+/** Word-wrap using pdf-lib font metrics (no canvas needed) */
+function wrapTextPdf(
+  text: string,
+  font: PDFFont,
+  fontSize: number,
+  maxWidth: number
+): string[] {
+  const words = text.split(/\s+/).filter(Boolean)
+  if (words.length === 0) return [""]
+
+  const lines: string[] = []
+  let current = ""
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word
+    if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) {
+      current = candidate
+    } else {
+      if (current) lines.push(current)
+      current = word
+    }
+  }
+  if (current) lines.push(current)
+  return lines
+}
+
+/** Auto-fit: binary search fontSize so wrapped text height fits in boxHeight */
+function fitTextPdf(
+  text: string,
+  font: PDFFont,
+  startSize: number,
+  boxWidth: number,
+  boxHeight: number,
+  lineSpacing: number
+): { lines: string[]; fontSize: number } {
+  const measure = (size: number) => {
+    const lines = wrapTextPdf(text, font, size, boxWidth)
+    const totalH = lines.length * size * lineSpacing
+    return { lines, totalH }
+  }
+
+  const { lines: initLines, totalH: initH } = measure(startSize)
+  if (initH <= boxHeight) {
+    return { lines: initLines, fontSize: startSize }
+  }
+
+  let lo = 4
+  let hi = startSize
+  let bestLines = initLines
+  let bestSize = lo
+
+  while (lo < hi - 0.5) {
+    const mid = (lo + hi) / 2
+    const { lines, totalH } = measure(mid)
+    if (totalH <= boxHeight) {
+      lo = mid
+      bestLines = lines
+      bestSize = mid
+    } else {
+      hi = mid
+    }
+  }
+
+  return { lines: bestLines, fontSize: bestSize }
+}
+
+function parseHexColor(hex: string): { r: number; g: number; b: number } {
+  const c = hex.replace("#", "")
+  return {
+    r: parseInt(c.slice(0, 2), 16) / 255,
+    g: parseInt(c.slice(2, 4), 16) / 255,
+    b: parseInt(c.slice(4, 6), 16) / 255,
+  }
+}
+
+/** Picks the closest standard font available in pdf-lib */
+function pickStandardFont(ph: Placeholder): StandardFonts {
+  const bold = ph.fontWeight === "bold"
+  const italic = ph.fontStyle === "italic"
+
+  const serif = ["georgia", "times new roman", "times"].some((f) =>
+    ph.fontFamily.toLowerCase().includes(f)
+  )
+  const mono = ["courier", "mono"].some((f) =>
+    ph.fontFamily.toLowerCase().includes(f)
+  )
+
+  if (mono) {
+    if (bold && italic) return StandardFonts.CourierBoldOblique
+    if (bold) return StandardFonts.CourierBold
+    if (italic) return StandardFonts.CourierOblique
+    return StandardFonts.Courier
+  }
+  if (serif) {
+    if (bold && italic) return StandardFonts.TimesRomanBoldItalic
+    if (bold) return StandardFonts.TimesRomanBold
+    if (italic) return StandardFonts.TimesRomanItalic
+    return StandardFonts.TimesRoman
+  }
+  // Helvetica / sans-serif fallback
+  if (bold && italic) return StandardFonts.HelveticaBoldOblique
+  if (bold) return StandardFonts.HelveticaBold
+  if (italic) return StandardFonts.HelveticaOblique
+  return StandardFonts.Helvetica
+}
+
+/**
+ * Renders one certificate by overlaying text on the template PDF.
+ * Returns raw PDF bytes.
+ */
+export async function renderCertificateToPdf(
+  templatePdfBytes: ArrayBuffer,
+  config: TemplateConfig,
+  row: Record<string, string>
+): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.load(templatePdfBytes)
+  const pages = pdfDoc.getPages()
+  const page = pages[0]
+  const { width: pageW, height: pageH } = page.getSize()
+
+  for (const ph of config.placeholders) {
+    const text = row[ph.name] ?? ""
+    if (!text) continue
+
+    const boxXPx = ph.x * pageW
+    const boxYPdf = pageH - ph.y * pageH // pdf-lib bottom-left origin
+    const boxW = ph.width * pageW
+    const boxH = ph.height * pageH
+
+    const standardFont = pickStandardFont(ph)
+    const font = await pdfDoc.embedFont(standardFont)
+
+    const { lines, fontSize } = ph.autoFit
+      ? fitTextPdf(text, font, ph.fontSize, boxW, boxH, ph.lineSpacing)
+      : { lines: wrapTextPdf(text, font, ph.fontSize, boxW), fontSize: ph.fontSize }
+
+    const { r, g, b } = parseHexColor(ph.fontColor)
+    const lineH = fontSize * ph.lineSpacing
+    const totalTextH = lines.length * lineH
+
+    // Compute starting Y (pdf-lib: y increases upward, baseline of first line)
+    let startY: number
+    if (ph.verticalAlign === "top") {
+      startY = boxYPdf - fontSize
+    } else if (ph.verticalAlign === "bottom") {
+      startY = boxYPdf - boxH + totalTextH - lineH + fontSize
+    } else {
+      // middle
+      startY = boxYPdf - (boxH - totalTextH) / 2 - fontSize
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]
+      const lineWidth = font.widthOfTextAtSize(line, fontSize)
+
+      let lineX: number
+      if (ph.textAlign === "left") {
+        lineX = boxXPx
+      } else if (ph.textAlign === "right") {
+        lineX = boxXPx + boxW - lineWidth
+      } else {
+        lineX = boxXPx + (boxW - lineWidth) / 2
+      }
+
+      page.drawText(line, {
+        x: lineX,
+        y: startY - i * lineH,
+        size: fontSize,
+        font,
+        color: rgb(r, g, b),
+      })
+    }
+  }
+
+  return pdfDoc.save()
+}
