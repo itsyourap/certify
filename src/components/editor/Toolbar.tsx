@@ -1,0 +1,155 @@
+"use client"
+
+import { useRef } from "react"
+import { useTemplateStore } from "@certify/lib/store/templateStore"
+import { useEditorStore } from "@certify/lib/store/editorStore"
+import { useCsvStore } from "@certify/lib/store/csvStore"
+import { exportTemplate, importTemplate } from "@certify/lib/template/templateManager"
+import { Button } from "@certify/components/ui/Button"
+
+interface ToolbarProps {
+  onUploadTemplate: () => void
+  onUploadCsv: () => void
+  onGenerate: () => void
+}
+
+export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarProps) {
+  const jsonInputRef = useRef<HTMLInputElement>(null)
+
+  const config = useTemplateStore((s) => s.config)
+  const csvData = useCsvStore((s) => s.data)
+  const selectedId = useEditorStore((s) => s.selectedId)
+  const zoom = useEditorStore((s) => s.zoom)
+
+  const handleSaveJson = () => {
+    if (config) exportTemplate(config)
+  }
+
+  const handleLoadJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    importTemplate(file)
+      .then((loaded) => {
+        useTemplateStore.getState().loadConfig(loaded)
+        useEditorStore.getState().reset()
+      })
+      .catch((err) => alert(`Failed to load template: ${err.message}`))
+    e.target.value = ""
+  }
+
+  const handleDelete = () => {
+    if (selectedId) {
+      useTemplateStore.getState().deletePlaceholder(selectedId)
+      useEditorStore.getState().select(null)
+    }
+  }
+
+  const handleZoomIn = () => useEditorStore.getState().setZoom(zoom * 1.25)
+  const handleZoomOut = () => useEditorStore.getState().setZoom(zoom / 1.25)
+  const handleZoomReset = () => useEditorStore.getState().setZoom(1)
+
+  const canGenerate = !!(config && csvData && csvData.rows.length > 0)
+
+  return (
+    <header className="flex items-center gap-2 px-4 py-2 bg-white border-b border-gray-200 shrink-0 overflow-x-auto">
+      {/* Brand */}
+      <span className="text-base font-bold text-gray-900 mr-2 shrink-0">Certify</span>
+
+      {/* Divider */}
+      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+
+      {/* Template */}
+      <Button variant="secondary" size="sm" onClick={onUploadTemplate}>
+        Template
+      </Button>
+
+      {/* CSV */}
+      <Button variant="secondary" size="sm" onClick={onUploadCsv}>
+        CSV
+        {csvData && (
+          <span className="ml-1 rounded-full bg-green-500 text-white text-[10px] px-1.5 py-0.5">
+            {csvData.rows.length}
+          </span>
+        )}
+      </Button>
+
+      {/* Divider */}
+      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+
+      {/* Template JSON */}
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={!config}
+        onClick={handleSaveJson}
+        title="Save template as JSON"
+      >
+        Save JSON
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => jsonInputRef.current?.click()}
+        title="Load template from JSON"
+      >
+        Load JSON
+      </Button>
+      <input
+        ref={jsonInputRef}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        onChange={handleLoadJson}
+      />
+
+      {/* Divider */}
+      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+
+      {/* Zoom */}
+      <div className="flex items-center gap-1 shrink-0">
+        <Button variant="ghost" size="sm" onClick={handleZoomOut} title="Zoom out">−</Button>
+        <button
+          onClick={handleZoomReset}
+          className="text-xs text-gray-600 w-12 text-center hover:text-gray-900"
+          title="Reset zoom"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <Button variant="ghost" size="sm" onClick={handleZoomIn} title="Zoom in">+</Button>
+      </div>
+
+      {/* Delete selected */}
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={!selectedId}
+        onClick={handleDelete}
+        title="Delete selected placeholder (Delete key)"
+      >
+        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+        Delete
+      </Button>
+
+      {/* Spacer */}
+      <div className="flex-1" />
+
+      {/* Generate */}
+      <Button
+        variant="primary"
+        size="md"
+        disabled={!canGenerate}
+        onClick={onGenerate}
+        title={!config ? "Upload a template first" : !csvData ? "Upload a CSV first" : "Generate certificates"}
+      >
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        Generate ({csvData?.rows.length ?? 0})
+      </Button>
+    </header>
+  )
+}
