@@ -7,7 +7,7 @@ import { useEditorStore } from "@certify/lib/store/editorStore"
 import { Button } from "@certify/components/ui/Button"
 
 interface TemplateUploaderProps {
-  onPreviewReady?: (bitmap: ImageBitmap | null) => void
+  onPreviewReady?: (bitmap: ImageBitmap | null, pageCount: number) => void
 }
 
 async function getImageDimensions(file: File): Promise<{ width: number; height: number }> {
@@ -30,6 +30,7 @@ async function renderPdfFirstPage(file: File): Promise<{
   width: number
   height: number
   bitmap: ImageBitmap
+  pageCount: number
 }> {
   const pdfjsLib = await import("pdfjs-dist")
   pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -39,6 +40,7 @@ async function renderPdfFirstPage(file: File): Promise<{
 
   const arrayBuffer = await file.arrayBuffer()
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
+  const pageCount = pdf.numPages
   const page = await pdf.getPage(1)
   const viewport = page.getViewport({ scale: 1 })
 
@@ -51,7 +53,7 @@ async function renderPdfFirstPage(file: File): Promise<{
   await page.render({ canvas, viewport: scaledViewport }).promise
 
   const bitmap = await createImageBitmap(canvas)
-  return { width: viewport.width, height: viewport.height, bitmap }
+  return { width: viewport.width, height: viewport.height, bitmap, pageCount }
 }
 
 export function TemplateUploader({ onPreviewReady }: TemplateUploaderProps) {
@@ -70,12 +72,14 @@ export function TemplateUploader({ onPreviewReady }: TemplateUploaderProps) {
       let templateType: "image" | "pdf"
       let bitmap: ImageBitmap | null = null
 
+      let pdfPageCount = 1
       if (ext === "pdf") {
         templateType = "pdf"
         const result = await renderPdfFirstPage(file)
         templateWidth = result.width
         templateHeight = result.height
         bitmap = result.bitmap
+        pdfPageCount = result.pageCount
       } else if (["png", "jpg", "jpeg"].includes(ext ?? "")) {
         templateType = "image"
         const dims = await getImageDimensions(file)
@@ -91,6 +95,7 @@ export function TemplateUploader({ onPreviewReady }: TemplateUploaderProps) {
         templateType,
         templateWidth,
         templateHeight,
+        pageCount: pdfPageCount,
         placeholders: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -98,7 +103,7 @@ export function TemplateUploader({ onPreviewReady }: TemplateUploaderProps) {
 
       useTemplateStore.getState().setTemplate(config, file)
       useEditorStore.getState().reset()
-      onPreviewReady?.(bitmap)
+      onPreviewReady?.(bitmap, pdfPageCount)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load template")
     } finally {

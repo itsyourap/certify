@@ -21,6 +21,8 @@ export interface Placeholder {
   lineSpacing: number
   /** Automatically shrink font to fit bounding box */
   autoFit: boolean
+  /** 1-indexed PDF page number; defaults to 1 when omitted */
+  page?: number
 }
 
 // ─── Template ────────────────────────────────────────────────────────────────
@@ -32,6 +34,8 @@ export interface TemplateConfig {
   /** Natural (unscaled) pixel dimensions of the template */
   templateWidth: number
   templateHeight: number
+  /** Number of pages for PDF templates; defaults to 1 */
+  pageCount?: number
   placeholders: Placeholder[]
   createdAt: string
   updatedAt: string
@@ -63,6 +67,11 @@ export interface WorkerGenerateRequest {
   outputFormat: OutputFormat
   /** Font file contents keyed by fontFamily name */
   fonts: Record<string, ArrayBuffer>
+  /**
+   * Pre-rendered PNG images of each PDF page (1-indexed).
+   * Required when templateType is "pdf" and outputFormat is "png".
+   */
+  pageImageBuffers?: Record<number, ArrayBuffer>
 }
 
 export interface WorkerProgressMessage {

@@ -34,7 +34,7 @@ function sendError(message: string): void {
 self.onmessage = async (e: MessageEvent<WorkerGenerateRequest>) => {
   if (e.data.type !== "generate") return
 
-  const { templateConfig, templateImageData, csvRows, outputFormat, fonts } = e.data
+  const { templateConfig: config, templateImageData, csvRows, outputFormat, fonts, pageImageBuffers } = e.data
   const total = csvRows.length
 
   if (total === 0) {
@@ -44,22 +44,41 @@ self.onmessage = async (e: MessageEvent<WorkerGenerateRequest>) => {
 
   try {
     const certificates: Array<{ filename: string; data: Uint8Array }> = []
+    const isPdfTemplate = config.templateType === "pdf"
 
     if (outputFormat === "png") {
       const ck = await initCanvasKit()
+      const pageCount = isPdfTemplate ? (config.pageCount ?? 1) : 1
 
       for (let i = 0; i < total; i++) {
         const row = csvRows[i]
-        const data = renderCertificateToBuffer(ck, templateImageData, templateConfig, row, fonts)
-        const filename = sanitizeFilename(row["name"] ?? row["Name"] ?? row[Object.keys(row)[0]] ?? `certificate_${i + 1}`)
-        certificates.push({ filename, data })
+        const baseName = sanitizeFilename(row["name"] ?? row["Name"] ?? row[Object.keys(row)[0]] ?? `certificate_${i + 1}`)
+
+        if (isPdfTemplate) {
+          // Generate one PNG per page that has placeholders
+          for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
+            const pageImgBuf = pageImageBuffers?.[pageNum]
+            if (!pageImgBuf) continue
+
+            const pagePlaceholders = config.placeholders.filter((p) => (p.page ?? 1) === pageNum)
+            const pageConfig = { ...config, placeholders: pagePlaceholders }
+            const data = renderCertificateToBuffer(ck, pageImgBuf, pageConfig, row, fonts)
+            const filename = pageCount > 1 ? `${baseName}_p${pageNum}` : baseName
+            certificates.push({ filename, data })
+          }
+        } else {
+          // Image template — single output per row
+          const data = renderCertificateToBuffer(ck, templateImageData, config, row, fonts)
+          certificates.push({ filename: baseName, data })
+        }
+
         sendProgress(i + 1, total)
       }
     } else {
-      // PDF output
+      // PDF output — pdf-lib handles all pages natively
       for (let i = 0; i < total; i++) {
         const row = csvRows[i]
-        const data = await renderCertificateToPdf(templateImageData, templateConfig, row)
+        const data = await renderCertificateToPdf(templateImageData, config, row)
         const filename = sanitizeFilename(row["name"] ?? row["Name"] ?? row[Object.keys(row)[0]] ?? `certificate_${i + 1}`)
         certificates.push({ filename, data })
         sendProgress(i + 1, total)

@@ -9,21 +9,69 @@ import { CsvUploader } from "@certify/components/upload/CsvUploader"
 import { GenerationDialog } from "@certify/components/generation/GenerationDialog"
 import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useCsvStore } from "@certify/lib/store/csvStore"
+import { useEditorStore } from "@certify/lib/store/editorStore"
 import { Button } from "@certify/components/ui/Button"
 
 type ModalState = "none" | "template" | "csv" | "generate"
 
 export function EditorShell() {
   const [modal, setModal] = useState<ModalState>("none")
-  const [pdfBitmap, setPdfBitmap] = useState<ImageBitmap | null>(null)
+  const [pdfBitmaps, setPdfBitmaps] = useState<Record<number, ImageBitmap>>({})
+  const [pdfPageCount, setPdfPageCount] = useState(0)
+  const [loadingPage, setLoadingPage] = useState<number | null>(null)
 
   const config = useTemplateStore((s) => s.config)
   const csvData = useCsvStore((s) => s.data)
+  const currentPage = useEditorStore((s) => s.currentPage)
 
-  const handlePreviewReady = (bitmap: ImageBitmap | null) => {
-    setPdfBitmap(bitmap)
+  const handlePreviewReady = (bitmap: ImageBitmap | null, pageCount: number) => {
+    setPdfBitmaps(bitmap ? { 1: bitmap } : {})
+    setPdfPageCount(pageCount)
     setModal("none")
   }
+
+  const loadPdfPage = async (pageNum: number) => {
+    if (pdfBitmaps[pageNum] || loadingPage === pageNum) return
+    const templateFile = useTemplateStore.getState().templateFile
+    if (!templateFile) return
+
+    setLoadingPage(pageNum)
+    try {
+      const pdfjsLib = await import("pdfjs-dist")
+      pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+        "pdfjs-dist/build/pdf.worker.mjs",
+        import.meta.url
+      ).href
+
+      const arrayBuffer = await templateFile.arrayBuffer()
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
+      const page = await pdf.getPage(pageNum)
+      const viewport = page.getViewport({ scale: 1 })
+      const scale = 2
+      const scaledViewport = page.getViewport({ scale })
+
+      const canvas = document.createElement("canvas")
+      canvas.width = scaledViewport.width
+      canvas.height = scaledViewport.height
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await page.render({ canvas, viewport: scaledViewport } as any).promise
+
+      const bitmap = await createImageBitmap(canvas)
+      setPdfBitmaps((prev) => ({ ...prev, [pageNum]: bitmap }))
+    } finally {
+      setLoadingPage(null)
+    }
+  }
+
+  const goToPage = (pageNum: number) => {
+    if (pageNum < 1 || pageNum > pdfPageCount) return
+    useEditorStore.getState().setCurrentPage(pageNum)
+    if (!pdfBitmaps[pageNum]) {
+      loadPdfPage(pageNum)
+    }
+  }
+
+  const isPdfMultiPage = config?.templateType === "pdf" && pdfPageCount > 1
 
   return (
     <div className="flex flex-col h-screen bg-gray-100 overflow-hidden dark:bg-gray-900">
@@ -36,9 +84,42 @@ export function EditorShell() {
 
       {/* Main content area */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Canvas */}
-        <div className="flex-1 overflow-hidden">
-          <CanvasEditor pdfBitmap={pdfBitmap} />
+        {/* Canvas + page nav */}
+        <div className="flex-1 overflow-hidden relative">
+          <CanvasEditor pdfBitmaps={pdfBitmaps} />
+
+          {/* Page navigation overlay — only for multi-page PDFs */}
+          {isPdfMultiPage && (
+            <div className="absolute bottom-12 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-full px-2.5 py-1.5 shadow-lg border border-gray-200 dark:border-gray-700 select-none">
+              <button
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage <= 1}
+                className="w-6 h-6 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                aria-label="Previous page"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+
+              <span className="px-1.5 min-w-[5.5rem] text-center text-xs font-medium text-gray-700 dark:text-gray-200">
+                {loadingPage !== null
+                  ? `Loading p${loadingPage}…`
+                  : `Page ${currentPage} / ${pdfPageCount}`}
+              </span>
+
+              <button
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={currentPage >= pdfPageCount}
+                className="w-6 h-6 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                aria-label="Next page"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Property panel */}
@@ -53,8 +134,17 @@ export function EditorShell() {
           <span className="font-medium text-gray-700 dark:text-gray-200">{config.name}</span>
           <span className="text-gray-400 dark:text-gray-600">·</span>
           <span>{config.templateWidth} × {config.templateHeight}px</span>
+          {isPdfMultiPage && (
+            <>
+              <span className="text-gray-400 dark:text-gray-600">·</span>
+              <span>{pdfPageCount} pages</span>
+            </>
+          )}
           <span className="text-gray-400 dark:text-gray-600">·</span>
-          <span>{config.placeholders.length} placeholder{config.placeholders.length !== 1 ? "s" : ""}</span>
+          <span>
+            {config.placeholders.filter((p) => (p.page ?? 1) === currentPage).length} placeholder
+            {config.placeholders.filter((p) => (p.page ?? 1) === currentPage).length !== 1 ? "s" : ""} on page {currentPage}
+          </span>
           {csvData && (
             <>
               <span className="text-gray-400 dark:text-gray-600">·</span>

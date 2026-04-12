@@ -65,6 +65,38 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
 
       const templateImageData = await templateFile.arrayBuffer()
 
+      // For PDF templates with PNG output, pre-render each page to PNG bytes
+      // so CanvasKit (which can't decode PDF) has raster images to work with.
+      let pageImageBuffers: Record<number, ArrayBuffer> | undefined
+
+      if (config.templateType === "pdf" && format === "png") {
+        const pageCount = config.pageCount ?? 1
+        const pdfjsLib = await import("pdfjs-dist")
+        pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+          "pdfjs-dist/build/pdf.worker.mjs",
+          import.meta.url
+        ).href
+
+        // Use a fresh read so templateImageData is not consumed before transfer
+        const pdfBuffer = await templateFile.arrayBuffer()
+        const pdf = await pdfjsLib.getDocument({ data: pdfBuffer }).promise
+
+        pageImageBuffers = {}
+        for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
+          const page = await pdf.getPage(pageNum)
+          const viewport = page.getViewport({ scale: 2 })
+          const canvas = document.createElement("canvas")
+          canvas.width = viewport.width
+          canvas.height = viewport.height
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          await page.render({ canvas, viewport } as any).promise
+          const blob = await new Promise<Blob>((resolve) =>
+            canvas.toBlob((b) => resolve(b!), "image/png")
+          )
+          pageImageBuffers[pageNum] = await blob.arrayBuffer()
+        }
+      }
+
       const worker = new Worker(
         new URL("@certify/workers/generateWorker.ts", import.meta.url)
       )
@@ -94,6 +126,13 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
         workerRef.current = null
       }
 
+      const transferables: Transferable[] = [templateImageData]
+      if (pageImageBuffers) {
+        for (const buf of Object.values(pageImageBuffers)) {
+          transferables.push(buf)
+        }
+      }
+
       worker.postMessage(
         {
           type: "generate",
@@ -102,8 +141,9 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
           csvRows: csvData.rows,
           outputFormat: format,
           fonts,
+          pageImageBuffers,
         },
-        [templateImageData]
+        transferables
       )
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to start generation")

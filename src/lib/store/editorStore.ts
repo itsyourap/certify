@@ -31,6 +31,8 @@ interface EditorStore {
   interactionStart: { normX: number; normY: number } | null
   /** Preview text shown inside the selected placeholder on the canvas */
   previewText: string
+  /** 1-indexed current page (for multi-page PDF templates) */
+  currentPage: number
 
   select: (id: string | null) => void
   setMode: (mode: EditorMode) => void
@@ -45,6 +47,7 @@ interface EditorStore {
   startResize: (handle: ResizeHandle, origin: ResizeOrigin, normX: number, normY: number) => void
   endInteraction: () => void
   setPreviewText: (text: string) => void
+  setCurrentPage: (page: number) => void
   reset: () => void
 }
 
@@ -63,6 +66,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   resizeOrigin: null,
   interactionStart: null,
   previewText: "",
+  currentPage: 1,
 
   select: (id) => set({ selectedId: id }),
 
@@ -134,6 +138,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
 
   setPreviewText: (text) => set({ previewText: text }),
 
+  setCurrentPage: (page) => set({ currentPage: page }),
+
   reset: () =>
     set({
       selectedId: null,
@@ -148,5 +154,6 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       resizeOrigin: null,
       interactionStart: null,
       previewText: "",
+      currentPage: 1,
     }),
 }))

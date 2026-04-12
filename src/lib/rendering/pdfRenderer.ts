@@ -2,7 +2,7 @@
  * pdf-lib renderer for PDF certificate generation.
  * Runs inside a Web Worker — do not import in React components.
  */
-import { PDFDocument, rgb, StandardFonts, PDFFont } from "pdf-lib"
+import { PDFDocument, PDFPage, rgb, StandardFonts, PDFFont } from "pdf-lib"
 import type { TemplateConfig, Placeholder } from "@certify/types"
 
 /** Word-wrap using pdf-lib font metrics (no canvas needed) */
@@ -112,20 +112,17 @@ function pickStandardFont(ph: Placeholder): StandardFonts {
 }
 
 /**
- * Renders one certificate by overlaying text on the template PDF.
- * Returns raw PDF bytes.
+ * Draws text for all placeholders on a single PDF page.
  */
-export async function renderCertificateToPdf(
-  templatePdfBytes: ArrayBuffer,
-  config: TemplateConfig,
+async function renderPlaceholdersOnPage(
+  pdfDoc: PDFDocument,
+  page: PDFPage,
+  placeholders: Placeholder[],
   row: Record<string, string>
-): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(templatePdfBytes)
-  const pages = pdfDoc.getPages()
-  const page = pages[0]
+): Promise<void> {
   const { width: pageW, height: pageH } = page.getSize()
 
-  for (const ph of config.placeholders) {
+  for (const ph of placeholders) {
     const text = row[ph.name] ?? ""
     if (!text) continue
 
@@ -177,6 +174,26 @@ export async function renderCertificateToPdf(
         color: rgb(r, g, b),
       })
     }
+  }
+}
+
+/**
+ * Renders one certificate by overlaying text on all pages of the template PDF.
+ * Returns raw PDF bytes.
+ */
+export async function renderCertificateToPdf(
+  templatePdfBytes: ArrayBuffer,
+  config: TemplateConfig,
+  row: Record<string, string>
+): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.load(templatePdfBytes)
+  const pages = pdfDoc.getPages()
+
+  for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
+    const pageNum = pageIdx + 1
+    const pagePlaceholders = config.placeholders.filter((ph) => (ph.page ?? 1) === pageNum)
+    if (pagePlaceholders.length === 0) continue
+    await renderPlaceholdersOnPage(pdfDoc, pages[pageIdx], pagePlaceholders, row)
   }
 
   return pdfDoc.save()

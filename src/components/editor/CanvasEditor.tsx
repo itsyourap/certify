@@ -165,8 +165,8 @@ function applyResize(
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface CanvasEditorProps {
-  /** ImageBitmap for PDF-derived previews, or null to use the object URL */
-  pdfBitmap: ImageBitmap | null
+  /** Page bitmaps for PDF templates, keyed by 1-indexed page number */
+  pdfBitmaps: Record<number, ImageBitmap>
 }
 
 interface PanDrag {
@@ -176,12 +176,15 @@ interface PanDrag {
   startPanY: number
 }
 
-export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
+export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const rafRef = useRef<number>(0)
-  const bgRef = useRef<HTMLImageElement | ImageBitmap | null>(null)
+  const bgRef = useRef<HTMLImageElement | null>(null)
   const panDragRef = useRef<PanDrag | null>(null)
+  // Updated every render so the RAF loop always sees the latest bitmaps
+  const pdfBitmapsRef = useRef<Record<number, ImageBitmap>>({})
+  pdfBitmapsRef.current = pdfBitmaps
 
   // Read store state in RAF — avoid subscribing to avoid per-frame re-renders
   const config = useTemplateStore((s) => s.config)
@@ -190,25 +193,23 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
   const zoom = useEditorStore((s) => s.zoom)
   const activeTool = useEditorStore((s) => s.activeTool)
 
-  // ── Load background image whenever the object URL or PDF bitmap changes ──
+  // ── Load background image for image templates ──
+  // PDF templates use pdfBitmapsRef directly in the RAF loop.
   // `config` is excluded from deps — updatePlaceholder creates a new config
   // object on every call, so including it would reload the background on
   // every drag event. hasConfig covers the null → non-null transition.
   const hasConfig = !!config
   useEffect(() => {
-    if (!hasConfig) { bgRef.current = null; return }
-
-    if (templateType === "pdf" && pdfBitmap) {
-      bgRef.current = pdfBitmap
+    if (!hasConfig || templateType === "pdf") {
+      if (!hasConfig) bgRef.current = null
       return
     }
-
     if (templateObjectUrl) {
       const img = new Image()
       img.onload = () => { bgRef.current = img }
       img.src = templateObjectUrl
     }
-  }, [templateObjectUrl, pdfBitmap, templateType, hasConfig])
+  }, [templateObjectUrl, templateType, hasConfig])
 
   // ── ResizeObserver to keep canvas pixel size in sync with container ──
   useEffect(() => {
@@ -256,6 +257,7 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
         return
       }
 
+      const currentPage = editorState.currentPage
       const t = buildTransform(cw, ch, cfg.templateWidth, cfg.templateHeight, currentZoom, editorState.panX, editorState.panY)
 
       // ── Fill canvas background (area outside the template) ──
@@ -279,13 +281,15 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
       }
 
       // ── Draw template background ──
-      const bg = bgRef.current
+      const bg = cfg.templateType === "pdf"
+        ? (pdfBitmapsRef.current[currentPage] ?? null)
+        : bgRef.current
       if (bg) {
         ctx.drawImage(bg as CanvasImageSource, t.templateOffsetX, t.templateOffsetY, t.displayW, t.displayH)
       }
 
-      // ── Draw placeholders ──
-      const placeholders = cfg.placeholders
+      // ── Draw placeholders for the current page only ──
+      const placeholders = cfg.placeholders.filter((p) => (p.page ?? 1) === currentPage)
       const selectedId = editorState.selectedId
 
       for (let i = 0; i < placeholders.length; i++) {
@@ -442,7 +446,7 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
     const { selectedId } = editorState
     if (!cfg) return
 
-    const placeholders = cfg.placeholders
+    const placeholders = cfg.placeholders.filter((p) => (p.page ?? 1) === editorState.currentPage)
 
     // 1. Check handles of currently selected placeholder
     if (selectedId) {
@@ -535,7 +539,7 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
 
     if (mode === "dragging" && selectedId && dragOffset && interactionStart) {
       const { normX, normY } = toNorm(mx, my, t)
-      const selected = cfg?.placeholders.find((p) => p.id === selectedId)
+      const selected = cfg?.placeholders.find((p) => p.id === selectedId && (p.page ?? 1) === state.currentPage)
       if (selected) {
         const newX = Math.max(0, Math.min(1 - selected.width, normX - dragOffset.x))
         const newY = Math.max(0, Math.min(1 - selected.height, normY - dragOffset.y))
@@ -554,8 +558,9 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
     }
 
     // Hover cursor for placeholder tool
+    const currentPagePlaceholders = cfg?.placeholders.filter((p) => (p.page ?? 1) === state.currentPage) ?? []
     if (cfg && selectedId) {
-      const selected = cfg.placeholders.find((p) => p.id === selectedId)
+      const selected = currentPagePlaceholders.find((p) => p.id === selectedId)
       if (selected) {
         const handle = hitTestHandle(mx, my, selected, t)
         if (handle) {
@@ -570,8 +575,8 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
     }
 
     if (cfg) {
-      for (let i = cfg.placeholders.length - 1; i >= 0; i--) {
-        if (hitTestPlaceholder(mx, my, cfg.placeholders[i], t)) {
+      for (let i = currentPagePlaceholders.length - 1; i >= 0; i--) {
+        if (hitTestPlaceholder(mx, my, currentPagePlaceholders[i], t)) {
           canvasRef.current!.style.cursor = "pointer"
           return
         }
@@ -617,6 +622,7 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
           verticalAlign: "middle",
           lineSpacing: 1.2,
           autoFit: true,
+          page: useEditorStore.getState().currentPage,
         }
         useTemplateStore.getState().addPlaceholder(newPlaceholder)
         useEditorStore.getState().select(newPlaceholder.id)
@@ -650,6 +656,7 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
           fontWeight: "normal", fontStyle: "normal",
           textAlign: "center", verticalAlign: "middle",
           lineSpacing: 1.2, autoFit: true,
+          page: useEditorStore.getState().currentPage,
         }
         useTemplateStore.getState().addPlaceholder(newPh)
         useEditorStore.getState().select(newPh.id)
