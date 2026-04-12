@@ -1,9 +1,11 @@
+"use client"
+
 import dynamic from "next/dynamic"
 
 /**
- * The editor shell is entirely client-side (canvas, WASM, Web Workers).
- * ssr: false prevents Next.js from attempting server-side rendering of
- * browser-only APIs such as HTMLCanvasElement and WebAssembly.
+ * Next.js 16 requires 'use client' when using ssr: false with dynamic().
+ * The editor shell depends entirely on browser APIs (Canvas, WASM, Web Workers)
+ * so server-side rendering must be disabled.
  */
 const EditorShell = dynamic(
   () =>
