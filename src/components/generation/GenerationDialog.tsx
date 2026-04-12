@@ -8,7 +8,7 @@ import { useFontStore } from "@certify/lib/store/fontStore"
 import { Button } from "@certify/components/ui/Button"
 import type { OutputFormat, WorkerOutboundMessage } from "@certify/types"
 
-type Phase = "idle" | "generating" | "complete" | "error"
+type Phase = "idle" | "warning" | "generating" | "complete" | "error"
 
 interface GenerationDialogProps {
   open: boolean
@@ -21,6 +21,7 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
   const [progress, setProgress] = useState({ current: 0, total: 0 })
   const [errorMsg, setErrorMsg] = useState("")
   const [zipData, setZipData] = useState<ArrayBuffer | null>(null)
+  const [missingPlaceholders, setMissingPlaceholders] = useState<string[]>([])
 
   const workerRef = useRef<Worker | null>(null)
 
@@ -31,10 +32,31 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
     setProgress({ current: 0, total: 0 })
     setZipData(null)
     setErrorMsg("")
+    setMissingPlaceholders([])
     onClose()
   }
 
-  const startGeneration = async () => {
+  /** Called by the "Start Generation" button — validates CSV headers first. */
+  const handleStartClick = () => {
+    const config = useTemplateStore.getState().config
+    const csvData = useCsvStore.getState().data
+    if (!config || !csvData) return
+
+    const csvHeaders = new Set(csvData.headers)
+    const missing = config.placeholders
+      .map((p) => p.name)
+      .filter((name) => !csvHeaders.has(name))
+
+    if (missing.length > 0) {
+      setMissingPlaceholders(missing)
+      setPhase("warning")
+    } else {
+      runGeneration()
+    }
+  }
+
+  /** Kicks off the actual worker-based generation. */
+  const runGeneration = async () => {
     const config = useTemplateStore.getState().config
     const templateFile = useTemplateStore.getState().templateFile
     const csvData = useCsvStore.getState().data
@@ -258,9 +280,60 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
                 </p>
               )}
 
-              <Button variant="primary" className="w-full" onClick={startGeneration}>
+              <Button variant="primary" className="w-full" onClick={handleStartClick}>
                 Start Generation
               </Button>
+            </>
+          )}
+
+          {/* WARNING phase — missing CSV columns */}
+          {phase === "warning" && (
+            <>
+              <div className="flex flex-col items-center gap-3 py-1">
+                <div className="w-12 h-12 rounded-full bg-amber-100 dark:bg-amber-950 flex items-center justify-center shrink-0">
+                  <svg className="w-6 h-6 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                      d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                  </svg>
+                </div>
+                <div className="text-center">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">
+                    Missing CSV columns
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    The following placeholder{missingPlaceholders.length !== 1 ? "s are" : " is"} not found as a column header in the CSV.
+                    Those fields will be left blank.
+                  </p>
+                </div>
+              </div>
+
+              <ul className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 divide-y divide-amber-100 dark:divide-amber-900 max-h-40 overflow-y-auto">
+                {missingPlaceholders.map((name) => (
+                  <li key={name} className="flex items-center gap-2 px-3 py-2">
+                    <svg className="w-3.5 h-3.5 text-amber-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                    </svg>
+                    <code className="text-xs font-mono text-amber-800 dark:text-amber-300">{name}</code>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() => setPhase("idle")}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  className="flex-1"
+                  onClick={runGeneration}
+                >
+                  Continue anyway
+                </Button>
+              </div>
             </>
           )}
 
