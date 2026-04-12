@@ -25,9 +25,16 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="h-screen overflow-hidden flex flex-col">{children}</body>
+      <body className="h-screen overflow-hidden flex flex-col">
+        {/* Inline script prevents flash of wrong theme on load */}
+        <script dangerouslySetInnerHTML={{ __html:
+          `try{var t=localStorage.getItem('certify-theme'),p=window.matchMedia('(prefers-color-scheme:dark)').matches;if(t==='dark'||(t===null&&p))document.documentElement.classList.add('dark')}catch(e){}`
+        }} />
+        {children}
+      </body>
     </html>
   );
 }

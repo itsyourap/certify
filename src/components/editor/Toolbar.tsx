@@ -5,6 +5,7 @@ import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useEditorStore } from "@certify/lib/store/editorStore"
 import { useCsvStore } from "@certify/lib/store/csvStore"
 import { exportTemplate, importTemplate } from "@certify/lib/template/templateManager"
+import { useTheme } from "@certify/lib/theme"
 import { Button } from "@certify/components/ui/Button"
 
 interface ToolbarProps {
@@ -21,6 +22,7 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
   const selectedId = useEditorStore((s) => s.selectedId)
   const zoom = useEditorStore((s) => s.zoom)
   const activeTool = useEditorStore((s) => s.activeTool)
+  const { dark, toggle: toggleTheme } = useTheme()
 
   const handleSaveJson = () => {
     if (config) exportTemplate(config)
@@ -51,13 +53,16 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
 
   const canGenerate = !!(config && csvData && csvData.rows.length > 0)
 
+  const toolActive = "bg-blue-50 text-blue-700 font-medium dark:bg-blue-950 dark:text-blue-300"
+  const toolInactive = "bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
+
   return (
-    <header className="flex items-center gap-2 px-4 py-2 bg-white border-b border-gray-200 shrink-0 overflow-x-auto">
+    <header className="flex items-center gap-2 px-4 py-2 bg-white border-b border-gray-200 shrink-0 overflow-x-auto dark:bg-gray-800 dark:border-gray-700">
       {/* Brand */}
-      <span className="text-base font-bold text-gray-900 mr-2 shrink-0">Certify</span>
+      <span className="text-base font-bold text-gray-900 mr-2 shrink-0 dark:text-gray-100">Certify</span>
 
       {/* Divider */}
-      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0 dark:bg-gray-700" />
 
       {/* Template */}
       <Button variant="secondary" size="sm" onClick={onUploadTemplate}>
@@ -75,18 +80,16 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
       </Button>
 
       {/* Divider */}
-      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0 dark:bg-gray-700" />
 
       {/* Tool toggle */}
-      <div className="flex items-center rounded-md border border-gray-200 overflow-hidden shrink-0">
+      <div className="flex items-center rounded-md border border-gray-200 overflow-hidden shrink-0 dark:border-gray-600">
         <button
           onClick={() => useEditorStore.getState().setActiveTool("pan")}
           title="Pan — drag to move the canvas"
           className={[
             "flex items-center gap-1 px-2.5 py-1 text-xs transition-colors",
-            activeTool === "pan"
-              ? "bg-blue-50 text-blue-700 font-medium"
-              : "bg-white text-gray-600 hover:bg-gray-50",
+            activeTool === "pan" ? toolActive : toolInactive,
           ].join(" ")}
         >
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -99,10 +102,8 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
           onClick={() => useEditorStore.getState().setActiveTool("placeholder")}
           title="Edit — draw and select placeholders"
           className={[
-            "flex items-center gap-1 px-2.5 py-1 text-xs border-l border-gray-200 transition-colors",
-            activeTool === "placeholder"
-              ? "bg-blue-50 text-blue-700 font-medium"
-              : "bg-white text-gray-600 hover:bg-gray-50",
+            "flex items-center gap-1 px-2.5 py-1 text-xs border-l border-gray-200 transition-colors dark:border-gray-600",
+            activeTool === "placeholder" ? toolActive : toolInactive,
           ].join(" ")}
         >
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -114,7 +115,7 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
       </div>
 
       {/* Divider */}
-      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0 dark:bg-gray-700" />
 
       {/* Template JSON */}
       <Button
@@ -143,14 +144,14 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
       />
 
       {/* Divider */}
-      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0 dark:bg-gray-700" />
 
       {/* Zoom */}
       <div className="flex items-center gap-2 shrink-0">
         <button
           onClick={handleZoomOut}
           title="Zoom out"
-          className="text-gray-500 hover:text-gray-800 transition-colors"
+          className="text-gray-500 hover:text-gray-800 transition-colors dark:text-gray-400 dark:hover:text-gray-200"
           aria-label="Zoom out"
         >
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -165,13 +166,13 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
           step={5}
           value={Math.round(zoom * 100)}
           onChange={(e) => useEditorStore.getState().setZoom(Number(e.target.value) / 100)}
-          className="w-24 h-1.5 accent-blue-500 cursor-pointer"
+          className="w-24 h-1.5 accent-blue-500 cursor-pointer dark:accent-blue-400"
           title={`Zoom: ${Math.round(zoom * 100)}%`}
         />
         <button
           onClick={handleZoomIn}
           title="Zoom in"
-          className="text-gray-500 hover:text-gray-800 transition-colors"
+          className="text-gray-500 hover:text-gray-800 transition-colors dark:text-gray-400 dark:hover:text-gray-200"
           aria-label="Zoom in"
         >
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -181,7 +182,7 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
         </button>
         <button
           onClick={handleZoomReset}
-          className="text-xs text-gray-500 w-10 text-center hover:text-gray-900 tabular-nums"
+          className="text-xs text-gray-500 w-10 text-center hover:text-gray-900 tabular-nums dark:text-gray-400 dark:hover:text-gray-200"
           title="Reset zoom to 100%"
         >
           {Math.round(zoom * 100)}%
@@ -205,6 +206,26 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
 
       {/* Spacer */}
       <div className="flex-1" />
+
+      {/* Theme toggle */}
+      <button
+        onClick={toggleTheme}
+        title={dark ? "Switch to light mode" : "Switch to dark mode"}
+        className="text-gray-500 hover:text-gray-800 transition-colors dark:text-gray-400 dark:hover:text-gray-200 mr-1"
+        aria-label="Toggle dark mode"
+      >
+        {dark ? (
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+        ) : (
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        )}
+      </button>
 
       {/* Generate */}
       <Button

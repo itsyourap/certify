@@ -44,15 +44,11 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
     setProgress({ current: 0, total: csvData.rows.length })
 
     try {
-      // Fetch font ArrayBuffers for each unique fontFamily in placeholders.
-      // Always include the bold variant so CanvasKit's FontMgr can match
-      // weight 700 when bold placeholders are present.
       const uniqueFamilies = [...new Set(config.placeholders.map((p) => p.fontFamily))]
       const fonts: Record<string, ArrayBuffer> = {}
 
       const fontPaths = new Set<string>()
       for (const family of uniqueFamilies) fontPaths.add(getFontPath(family))
-      // Ensure the bold face is available for weight-700 matching
       fontPaths.add(BOLD_FONT_PATH)
 
       let fontIndex = 0
@@ -63,14 +59,12 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
             fonts[`font_${fontIndex++}`] = await resp.arrayBuffer()
           }
         } catch {
-          // Skip fonts that fail to load — renderer falls back to loaded fonts
+          // Skip fonts that fail to load
         }
       }
 
-      // Read template file as ArrayBuffer
       const templateImageData = await templateFile.arrayBuffer()
 
-      // Create the worker
       const worker = new Worker(
         new URL("@certify/workers/generateWorker.ts", import.meta.url)
       )
@@ -143,16 +137,16 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
       />
 
       {/* Dialog */}
-      <div className="relative z-10 w-full max-w-md mx-4 bg-white rounded-xl shadow-2xl overflow-hidden">
+      <div className="relative z-10 w-full max-w-md mx-4 bg-white rounded-xl shadow-2xl overflow-hidden dark:bg-gray-800">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <h2 className="text-base font-semibold text-gray-900">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-700">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
             Generate Certificates
           </h2>
           {phase !== "generating" && (
             <button
               onClick={handleClose}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
+              className="text-gray-400 hover:text-gray-600 transition-colors dark:text-gray-500 dark:hover:text-gray-300"
               aria-label="Close"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -167,7 +161,7 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
           {phase === "idle" && (
             <>
               <div>
-                <p className="text-sm text-gray-600 mb-3">
+                <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
                   {(() => {
                     const rows = useCsvStore.getState().data?.rows.length ?? 0
                     const phs = useTemplateStore.getState().config?.placeholders.length ?? 0
@@ -178,7 +172,7 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
 
               {/* Format selection */}
               <fieldset>
-                <legend className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+                <legend className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 dark:text-gray-400">
                   Output format
                 </legend>
                 <div className="flex gap-3">
@@ -192,19 +186,19 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
                         onChange={() => setFormat(f)}
                         className="text-blue-600 focus:ring-blue-500"
                       />
-                      <span className="text-sm font-medium text-gray-700 uppercase">{f}</span>
+                      <span className="text-sm font-medium text-gray-700 uppercase dark:text-gray-300">{f}</span>
                     </label>
                   ))}
                 </div>
               </fieldset>
 
               {format === "png" && (
-                <p className="text-xs text-gray-400 bg-gray-50 rounded-md px-3 py-2">
+                <p className="text-xs text-gray-400 bg-gray-50 rounded-md px-3 py-2 dark:bg-gray-700 dark:text-gray-400">
                   Images are generated at the original template resolution using Skia WASM (CanvasKit).
                 </p>
               )}
               {format === "pdf" && (
-                <p className="text-xs text-gray-400 bg-gray-50 rounded-md px-3 py-2">
+                <p className="text-xs text-gray-400 bg-gray-50 rounded-md px-3 py-2 dark:bg-gray-700 dark:text-gray-400">
                   Text is embedded directly into a copy of the template PDF using pdf-lib.
                 </p>
               )}
@@ -220,21 +214,21 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
             <>
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-700">Generating…</span>
-                  <span className="font-mono text-gray-900">
+                  <span className="text-gray-700 dark:text-gray-300">Generating…</span>
+                  <span className="font-mono text-gray-900 dark:text-gray-100">
                     {progress.current} / {progress.total}
                   </span>
                 </div>
 
                 {/* Progress bar */}
-                <div className="relative h-3 bg-gray-100 rounded-full overflow-hidden">
+                <div className="relative h-3 bg-gray-100 rounded-full overflow-hidden dark:bg-gray-700">
                   <div
                     className="absolute inset-y-0 left-0 bg-blue-500 rounded-full transition-all duration-300"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
 
-                <p className="text-xs text-gray-500 text-center">{pct}% complete</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 text-center">{pct}% complete</p>
               </div>
 
               <Button
@@ -256,12 +250,12 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
           {phase === "complete" && (
             <>
               <div className="flex flex-col items-center gap-3 py-2">
-                <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
-                  <svg className="w-6 h-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
+                  <svg className="w-6 h-6 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <p className="text-sm font-medium text-gray-900">
+                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
                   {progress.total} certificate{progress.total !== 1 ? "s" : ""} ready
                 </p>
               </div>
@@ -284,14 +278,14 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
           {phase === "error" && (
             <>
               <div className="flex flex-col items-center gap-3 py-2">
-                <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
-                  <svg className="w-6 h-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-950 flex items-center justify-center">
+                  <svg className="w-6 h-6 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                       d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </div>
-                <p className="text-sm font-medium text-gray-900">Generation failed</p>
-                <p className="text-xs text-red-600 text-center bg-red-50 rounded-md px-3 py-2 max-w-full break-words">
+                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Generation failed</p>
+                <p className="text-xs text-red-600 dark:text-red-400 text-center bg-red-50 dark:bg-red-950 rounded-md px-3 py-2 max-w-full break-words">
                   {errorMsg}
                 </p>
               </div>

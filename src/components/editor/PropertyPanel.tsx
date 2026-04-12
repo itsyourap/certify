@@ -23,14 +23,14 @@ export function PropertyPanel() {
 
   if (!selected) {
     return (
-      <aside className="flex flex-col h-full p-4 bg-white border-l border-gray-200">
-        <h2 className="text-sm font-semibold text-gray-700 mb-3">Properties</h2>
+      <aside className="flex flex-col h-full p-4 bg-white border-l border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">Properties</h2>
         <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center">
-          <svg className="w-10 h-10 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="w-10 h-10 text-gray-300 dark:text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <rect x="3" y="3" width="18" height="18" rx="2" strokeWidth="1.5" />
             <path d="M8 12h8M12 8v8" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-gray-400 dark:text-gray-500">
             Draw a rectangle on the canvas<br />or select a placeholder
           </p>
         </div>
@@ -38,16 +38,20 @@ export function PropertyPanel() {
     )
   }
 
+  const toggleBtnBase = "flex-1 h-7 rounded border text-sm transition-colors"
+  const toggleActive = "border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950 dark:text-blue-300"
+  const toggleInactive = "border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+
   return (
-    <aside className="flex flex-col h-full bg-white border-l border-gray-200 overflow-y-auto">
-      <div className="px-4 py-3 border-b border-gray-100">
-        <h2 className="text-sm font-semibold text-gray-700">Properties</h2>
+    <aside className="flex flex-col h-full bg-white border-l border-gray-200 overflow-y-auto dark:bg-gray-800 dark:border-gray-700">
+      <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
+        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-200">Properties</h2>
       </div>
 
       <div className="flex flex-col gap-4 p-4">
         {/* Identifier */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 dark:text-gray-400">
             Identifier
           </h3>
           <Input
@@ -59,7 +63,7 @@ export function PropertyPanel() {
 
         {/* Typography */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 dark:text-gray-400">
             Typography
           </h3>
           <div className="flex flex-col gap-2">
@@ -88,27 +92,17 @@ export function PropertyPanel() {
             </div>
             <div className="flex gap-2">
               <div className="flex flex-col gap-0.5 flex-1">
-                <span className="text-xs font-medium text-gray-500">Style</span>
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Style</span>
                 <div className="flex gap-1">
                   <button
                     onClick={() => update({ fontWeight: selected.fontWeight === "bold" ? "normal" : "bold" })}
-                    className={[
-                      "flex-1 h-7 rounded border text-sm font-bold transition-colors",
-                      selected.fontWeight === "bold"
-                        ? "border-blue-500 bg-blue-50 text-blue-700"
-                        : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50",
-                    ].join(" ")}
+                    className={[toggleBtnBase, "font-bold", selected.fontWeight === "bold" ? toggleActive : toggleInactive].join(" ")}
                   >
                     B
                   </button>
                   <button
                     onClick={() => update({ fontStyle: selected.fontStyle === "italic" ? "normal" : "italic" })}
-                    className={[
-                      "flex-1 h-7 rounded border text-sm italic transition-colors",
-                      selected.fontStyle === "italic"
-                        ? "border-blue-500 bg-blue-50 text-blue-700"
-                        : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50",
-                    ].join(" ")}
+                    className={[toggleBtnBase, "italic", selected.fontStyle === "italic" ? toggleActive : toggleInactive].join(" ")}
                   >
                     I
                   </button>
@@ -130,12 +124,12 @@ export function PropertyPanel() {
 
         {/* Alignment */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 dark:text-gray-400">
             Alignment
           </h3>
           <div className="flex flex-col gap-2">
             <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium text-gray-500">Horizontal</span>
+              <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Horizontal</span>
               <div className="flex gap-1">
                 {(["left", "center", "right"] as const).map((align) => (
                   <button
@@ -144,9 +138,7 @@ export function PropertyPanel() {
                     title={align}
                     className={[
                       "flex-1 h-7 rounded border text-xs capitalize transition-colors",
-                      selected.textAlign === align
-                        ? "border-blue-500 bg-blue-50 text-blue-700"
-                        : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50",
+                      selected.textAlign === align ? toggleActive : toggleInactive,
                     ].join(" ")}
                   >
                     {align === "left" ? "⬅" : align === "center" ? "⬛" : "➡"}
@@ -155,7 +147,7 @@ export function PropertyPanel() {
               </div>
             </div>
             <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium text-gray-500">Vertical</span>
+              <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Vertical</span>
               <div className="flex gap-1">
                 {(["top", "middle", "bottom"] as const).map((align) => (
                   <button
@@ -164,9 +156,7 @@ export function PropertyPanel() {
                     title={align}
                     className={[
                       "flex-1 h-7 rounded border text-xs capitalize transition-colors",
-                      selected.verticalAlign === align
-                        ? "border-blue-500 bg-blue-50 text-blue-700"
-                        : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50",
+                      selected.verticalAlign === align ? toggleActive : toggleInactive,
                     ].join(" ")}
                   >
                     {align === "top" ? "⬆" : align === "middle" ? "⬛" : "⬇"}
@@ -179,7 +169,7 @@ export function PropertyPanel() {
 
         {/* Position & Size */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 dark:text-gray-400">
             Position &amp; Size
           </h3>
           <div className="grid grid-cols-2 gap-2">
@@ -221,18 +211,18 @@ export function PropertyPanel() {
               type="checkbox"
               checked={selected.autoFit}
               onChange={(e) => update({ autoFit: e.target.checked })}
-              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 dark:border-gray-600"
             />
-            <span className="text-sm text-gray-700">Auto-fit text to box</span>
+            <span className="text-sm text-gray-700 dark:text-gray-300">Auto-fit text to box</span>
           </label>
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
             Automatically reduces font size to fit the bounding box
           </p>
         </section>
 
         {/* Text Preview */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 dark:text-gray-400">
             Preview
           </h3>
           <input
@@ -240,15 +230,19 @@ export function PropertyPanel() {
             value={previewText}
             onChange={(e) => useEditorStore.getState().setPreviewText(e.target.value)}
             placeholder="Type text to preview on canvas…"
-            className="w-full text-sm border border-gray-200 rounded-md px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+            className={[
+              "w-full text-sm border border-gray-200 rounded-md px-2 py-1.5",
+              "focus:outline-none focus:ring-2 focus:ring-blue-400",
+              "dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:placeholder:text-gray-500",
+            ].join(" ")}
           />
-          <p className="text-xs text-gray-400 mt-1.5">
+          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1.5">
             Text is rendered inside the selected placeholder on the canvas.
           </p>
         </section>
 
         {/* Delete */}
-        <section className="pt-2 border-t border-gray-100">
+        <section className="pt-2 border-t border-gray-100 dark:border-gray-700">
           <Button
             variant="danger"
             size="sm"

@@ -31,7 +31,6 @@ async function renderPdfFirstPage(file: File): Promise<{
   height: number
   bitmap: ImageBitmap
 }> {
-  // Lazy-load pdfjs-dist — keeps it out of the initial bundle
   const pdfjsLib = await import("pdfjs-dist")
   pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
     "pdfjs-dist/build/pdf.worker.mjs",
@@ -43,17 +42,13 @@ async function renderPdfFirstPage(file: File): Promise<{
   const page = await pdf.getPage(1)
   const viewport = page.getViewport({ scale: 1 })
 
-  // Render at 2× for sharpness using a regular HTMLCanvasElement (pdfjs-dist v5 requires it)
   const scale = 2
   const scaledViewport = page.getViewport({ scale })
   const canvas = document.createElement("canvas")
   canvas.width = scaledViewport.width
   canvas.height = scaledViewport.height
 
-  await page.render({
-    canvas,
-    viewport: scaledViewport,
-  }).promise
+  await page.render({ canvas, viewport: scaledViewport }).promise
 
   const bitmap = await createImageBitmap(canvas)
   return { width: viewport.width, height: viewport.height, bitmap }
@@ -132,10 +127,12 @@ export function TemplateUploader({ onPreviewReady }: TemplateUploaderProps) {
         onDrop={handleDrop}
         className={[
           "rounded-lg border-2 border-dashed p-4 text-center transition-colors",
-          isDragging ? "border-blue-400 bg-blue-50" : "border-gray-300",
+          isDragging
+            ? "border-blue-400 bg-blue-50 dark:bg-blue-950"
+            : "border-gray-300 dark:border-gray-600",
         ].join(" ")}
       >
-        <p className="text-sm text-gray-500 mb-2">
+        <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">
           Drop PNG, JPG or PDF here
         </p>
         <Button
@@ -154,7 +151,7 @@ export function TemplateUploader({ onPreviewReady }: TemplateUploaderProps) {
           onChange={handleFileChange}
         />
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
     </div>
   )
 }

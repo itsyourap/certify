@@ -13,13 +13,17 @@ interface ButtonProps {
 
 const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
   primary:
-    "bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 disabled:bg-blue-300",
+    "bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 disabled:bg-blue-300 " +
+    "dark:bg-blue-500 dark:hover:bg-blue-400 dark:active:bg-blue-300 dark:disabled:bg-blue-900 dark:disabled:text-blue-500",
   secondary:
-    "bg-gray-100 text-gray-800 hover:bg-gray-200 active:bg-gray-300 disabled:bg-gray-50 disabled:text-gray-400",
+    "bg-gray-100 text-gray-800 hover:bg-gray-200 active:bg-gray-300 disabled:bg-gray-50 disabled:text-gray-400 " +
+    "dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 dark:active:bg-gray-500 dark:disabled:bg-gray-800 dark:disabled:text-gray-500",
   ghost:
-    "bg-transparent text-gray-700 hover:bg-gray-100 active:bg-gray-200 disabled:text-gray-300",
+    "bg-transparent text-gray-700 hover:bg-gray-100 active:bg-gray-200 disabled:text-gray-300 " +
+    "dark:text-gray-300 dark:hover:bg-gray-700 dark:active:bg-gray-600 dark:disabled:text-gray-600",
   danger:
-    "bg-red-600 text-white hover:bg-red-700 active:bg-red-800 disabled:bg-red-300",
+    "bg-red-600 text-white hover:bg-red-700 active:bg-red-800 disabled:bg-red-300 " +
+    "dark:bg-red-500 dark:hover:bg-red-400 dark:disabled:bg-red-900 dark:disabled:text-red-400",
 }
 
 const sizeClasses: Record<NonNullable<ButtonProps["size"]>, string> = {

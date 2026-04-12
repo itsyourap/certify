@@ -28,7 +28,7 @@ export function Input({
   return (
     <div className={`flex flex-col gap-0.5 ${className}`}>
       {label && (
-        <label className="text-xs font-medium text-gray-500">{label}</label>
+        <label className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</label>
       )}
       <input
         type={type}
@@ -44,6 +44,8 @@ export function Input({
           "placeholder:text-gray-400",
           "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent",
           "disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed",
+          "dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:placeholder:text-gray-500",
+          "dark:disabled:bg-gray-800 dark:disabled:text-gray-500",
         ].join(" ")}
       />
     </div>

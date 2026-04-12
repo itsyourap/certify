@@ -242,11 +242,13 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
       const editorState = useEditorStore.getState()
       const currentZoom = editorState.zoom
 
+      const isDark = document.documentElement.classList.contains("dark")
+
       if (!cfg) {
         // Draw empty state hint
-        ctx.fillStyle = "#f3f4f6"
+        ctx.fillStyle = isDark ? "#1e293b" : "#f3f4f6"
         ctx.fillRect(0, 0, cw, ch)
-        ctx.fillStyle = "#9ca3af"
+        ctx.fillStyle = isDark ? "#64748b" : "#9ca3af"
         ctx.font = "14px system-ui"
         ctx.textAlign = "center"
         ctx.fillText("Upload a template to get started", cw / 2, ch / 2)
@@ -258,9 +260,11 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
 
       // ── Draw checkerboard background (for transparency) ──
       const cbSize = 12
+      const cbA = isDark ? "#1e293b" : "#e5e7eb"
+      const cbB = isDark ? "#0f172a" : "#f9fafb"
       for (let row = 0; row * cbSize < t.displayH; row++) {
         for (let col = 0; col * cbSize < t.displayW; col++) {
-          ctx.fillStyle = (row + col) % 2 === 0 ? "#e5e7eb" : "#f9fafb"
+          ctx.fillStyle = (row + col) % 2 === 0 ? cbA : cbB
           ctx.fillRect(
             t.templateOffsetX + col * cbSize,
             t.templateOffsetY + row * cbSize,

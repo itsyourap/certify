@@ -26,7 +26,7 @@ export function EditorShell() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-gray-100 overflow-hidden">
+    <div className="flex flex-col h-screen bg-gray-100 overflow-hidden dark:bg-gray-900">
       {/* Toolbar */}
       <Toolbar
         onUploadTemplate={() => setModal("template")}
@@ -49,20 +49,20 @@ export function EditorShell() {
 
       {/* Placeholder summary bar */}
       {config && (
-        <div className="flex items-center gap-3 px-4 py-1.5 bg-white border-t border-gray-200 text-xs text-gray-500 shrink-0">
-          <span className="font-medium text-gray-700">{config.name}</span>
-          <span className="text-gray-400">·</span>
+        <div className="flex items-center gap-3 px-4 py-1.5 bg-white border-t border-gray-200 text-xs text-gray-500 shrink-0 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400">
+          <span className="font-medium text-gray-700 dark:text-gray-200">{config.name}</span>
+          <span className="text-gray-400 dark:text-gray-600">·</span>
           <span>{config.templateWidth} × {config.templateHeight}px</span>
-          <span className="text-gray-400">·</span>
+          <span className="text-gray-400 dark:text-gray-600">·</span>
           <span>{config.placeholders.length} placeholder{config.placeholders.length !== 1 ? "s" : ""}</span>
           {csvData && (
             <>
-              <span className="text-gray-400">·</span>
-              <span className="text-green-600 font-medium">{csvData.rows.length} rows loaded</span>
+              <span className="text-gray-400 dark:text-gray-600">·</span>
+              <span className="text-green-600 font-medium dark:text-green-400">{csvData.rows.length} rows loaded</span>
             </>
           )}
           <div className="flex-1" />
-          <span className="text-gray-400 text-[10px]">Draw on canvas to add placeholders · Delete key to remove</span>
+          <span className="text-gray-400 text-[10px] dark:text-gray-600">Draw on canvas to add placeholders · Delete key to remove</span>
         </div>
       )}
 
@@ -73,19 +73,19 @@ export function EditorShell() {
             className="absolute inset-0 bg-black/30 backdrop-blur-sm"
             onClick={() => setModal("none")}
           />
-          <div className="relative z-10 w-full max-w-sm mx-4 bg-white rounded-xl shadow-xl p-5">
+          <div className="relative z-10 w-full max-w-sm mx-4 bg-white rounded-xl shadow-xl p-5 dark:bg-gray-800">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-semibold text-gray-900">Upload Template</h2>
+              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Upload Template</h2>
               <button
                 onClick={() => setModal("none")}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
               >
                 ✕
               </button>
             </div>
             <TemplateUploader onPreviewReady={handlePreviewReady} />
             {config && (
-              <p className="mt-3 text-xs text-amber-600">
+              <p className="mt-3 text-xs text-amber-600 dark:text-amber-400">
                 ⚠ Uploading a new template will clear all current placeholders.
               </p>
             )}
@@ -100,18 +100,18 @@ export function EditorShell() {
             className="absolute inset-0 bg-black/30 backdrop-blur-sm"
             onClick={() => setModal("none")}
           />
-          <div className="relative z-10 w-full max-w-sm mx-4 bg-white rounded-xl shadow-xl p-5">
+          <div className="relative z-10 w-full max-w-sm mx-4 bg-white rounded-xl shadow-xl p-5 dark:bg-gray-800">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-semibold text-gray-900">Upload CSV</h2>
+              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Upload CSV</h2>
               <button
                 onClick={() => setModal("none")}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
               >
                 ✕
               </button>
             </div>
             <CsvUploader />
-            <p className="mt-3 text-xs text-gray-500">
+            <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
               First row must contain column headers that match your placeholder names.
             </p>
             {csvData && (
@@ -136,4 +136,3 @@ export function EditorShell() {
     </div>
   )
 }
-

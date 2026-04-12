@@ -52,10 +52,12 @@ export function CsvUploader() {
         onDrop={handleDrop}
         className={[
           "rounded-lg border-2 border-dashed p-4 text-center transition-colors",
-          isDragging ? "border-blue-400 bg-blue-50" : "border-gray-300",
+          isDragging
+            ? "border-blue-400 bg-blue-50 dark:bg-blue-950"
+            : "border-gray-300 dark:border-gray-600",
         ].join(" ")}
       >
-        <p className="text-sm text-gray-500 mb-2">Drop CSV file here</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">Drop CSV file here</p>
         <Button
           variant="secondary"
           size="sm"
@@ -74,16 +76,16 @@ export function CsvUploader() {
       </div>
 
       {csvData && (
-        <div className="rounded-md bg-green-50 border border-green-200 px-3 py-2 text-xs text-green-800">
+        <div className="rounded-md bg-green-50 border border-green-200 px-3 py-2 text-xs text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-300">
           <p className="font-semibold">{csvData.filename}</p>
           <p>{csvData.headers.length} columns · {csvData.rows.length} rows</p>
-          <p className="text-green-700 truncate">
+          <p className="text-green-700 dark:text-green-400 truncate">
             Columns: {csvData.headers.join(", ")}
           </p>
         </div>
       )}
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
     </div>
   )
 }
