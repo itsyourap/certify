@@ -31,7 +31,7 @@ function wrapTextPdf(
   return lines
 }
 
-/** Auto-fit: binary search fontSize so wrapped text height fits in boxHeight */
+/** Auto-fit: binary search fontSize so wrapped text fits both height AND width */
 function fitTextPdf(
   text: string,
   font: PDFFont,
@@ -43,25 +43,32 @@ function fitTextPdf(
   const measure = (size: number) => {
     const lines = wrapTextPdf(text, font, size, boxWidth)
     const totalH = lines.length * size * lineSpacing
-    return { lines, totalH }
+    const maxLineWidth = lines.reduce(
+      (max, l) => Math.max(max, font.widthOfTextAtSize(l, size)),
+      0
+    )
+    return { lines, totalH, maxLineWidth }
   }
 
-  const { lines: initLines, totalH: initH } = measure(startSize)
-  if (initH <= boxHeight) {
-    return { lines: initLines, fontSize: startSize }
+  const fits = (r: { totalH: number; maxLineWidth: number }) =>
+    r.totalH <= boxHeight && r.maxLineWidth <= boxWidth
+
+  const init = measure(startSize)
+  if (fits(init)) {
+    return { lines: init.lines, fontSize: startSize }
   }
 
   let lo = 4
   let hi = startSize
-  let bestLines = initLines
+  let bestLines = init.lines
   let bestSize = lo
 
   while (lo < hi - 0.5) {
     const mid = (lo + hi) / 2
-    const { lines, totalH } = measure(mid)
-    if (totalH <= boxHeight) {
+    const result = measure(mid)
+    if (fits(result)) {
       lo = mid
-      bestLines = lines
+      bestLines = result.lines
       bestSize = mid
     } else {
       hi = mid

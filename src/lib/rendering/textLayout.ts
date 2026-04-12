@@ -59,27 +59,39 @@ export function computeTextLayout(
     const lines = wrapText(ctx, text, boxWidth)
     const lineH = size * lineSpacing
     const totalHeight = lines.length * lineH
-    return { lines, totalHeight, lineH }
+    // Track the widest line so we can catch horizontal overflow from long words
+    const maxLineWidth = lines.reduce(
+      (max, l) => Math.max(max, ctx.measureText(l).width),
+      0
+    )
+    return { lines, totalHeight, lineH, maxLineWidth }
   }
+
+  // A result fits only when text is within BOTH box dimensions
+  const fits = (r: { totalHeight: number; maxLineWidth: number }) =>
+    r.totalHeight <= boxHeight && r.maxLineWidth <= boxWidth
 
   if (!autoFit) {
     const { lines, totalHeight } = measure(fontSize)
     return { lines, effectiveFontSize: fontSize, totalHeight }
   }
 
-  // Binary-search downward until text fits in height (min 6px)
+  // Binary-search downward until text fits both height AND width (min 6px).
+  // Checking width matters when a single long word cannot be broken by the
+  // word-wrapper — it will overflow horizontally at large font sizes even
+  // though it only occupies one line (totalHeight is fine).
   let lo = 6
   let hi = fontSize
   let best = measure(hi)
 
-  if (best.totalHeight <= boxHeight) {
+  if (fits(best)) {
     return { lines: best.lines, effectiveFontSize: hi, totalHeight: best.totalHeight }
   }
 
   while (lo < hi - 0.5) {
     const mid = (lo + hi) / 2
     const result = measure(mid)
-    if (result.totalHeight <= boxHeight) {
+    if (fits(result)) {
       lo = mid
       best = result
     } else {
