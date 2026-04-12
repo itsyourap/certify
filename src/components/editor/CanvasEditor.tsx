@@ -353,15 +353,18 @@ export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
           ctx.textBaseline = "top"
 
           const lineH = layout.effectiveFontSize * p.lineSpacing
-          const totalH = layout.lines.length * lineH
+          // visibleH = pixel height from top of first character to bottom of last
+          // character (no trailing line-spacing gap after the last line).
+          const visibleH =
+            (layout.lines.length - 1) * lineH + layout.effectiveFontSize
 
           let startY: number
           if (p.verticalAlign === "top") {
             startY = py
           } else if (p.verticalAlign === "bottom") {
-            startY = py + ph - totalH
+            startY = py + ph - visibleH
           } else {
-            startY = py + (ph - totalH) / 2
+            startY = py + (ph - visibleH) / 2
           }
 
           for (let li = 0; li < layout.lines.length; li++) {

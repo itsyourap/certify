@@ -31,7 +31,8 @@ function wrapTextPdf(
   return lines
 }
 
-/** Auto-fit: binary search fontSize so wrapped text fits both height AND width */
+/** Auto-fit: binary search fontSize so wrapped text fits both height AND width,
+ *  preferring multi-line wrapping over a single tiny line when the box allows. */
 function fitTextPdf(
   text: string,
   font: PDFFont,
@@ -53,29 +54,69 @@ function fitTextPdf(
   const fits = (r: { totalH: number; maxLineWidth: number }) =>
     r.totalH <= boxHeight && r.maxLineWidth <= boxWidth
 
-  const init = measure(startSize)
-  if (fits(init)) {
-    return { lines: init.lines, fontSize: startSize }
-  }
-
   let lo = 4
   let hi = startSize
-  let bestLines = init.lines
-  let bestSize = lo
+  const init = measure(startSize)
 
-  while (lo < hi - 0.5) {
-    const mid = (lo + hi) / 2
-    const result = measure(mid)
-    if (fits(result)) {
-      lo = mid
-      bestLines = result.lines
-      bestSize = mid
-    } else {
-      hi = mid
+  if (fits(init)) {
+    lo = startSize
+  } else {
+    while (lo < hi - 0.5) {
+      const mid = (lo + hi) / 2
+      const result = measure(mid)
+      if (fits(result)) {
+        lo = mid
+      } else {
+        hi = mid
+      }
     }
   }
 
-  return { lines: bestLines, fontSize: bestSize }
+  const final = measure(lo)
+
+  // Multi-line preference: if single-line result, look for a larger font that
+  // wraps to multiple lines and still fits.
+  if (final.lines.length === 1) {
+    const atCeiling = measure(startSize)
+    if (atCeiling.lines.length > 1) {
+      // Find minimum wrapping size in [lo, startSize]
+      let wLo = lo
+      let wHi = startSize
+      while (wLo < wHi - 0.5) {
+        const mid = (wLo + wHi) / 2
+        if (measure(mid).lines.length > 1) {
+          wHi = mid
+        } else {
+          wLo = mid
+        }
+      }
+      const minWrap = wHi
+
+      // Above minWrap all sizes wrap; find largest fitting one
+      let mLo = minWrap
+      let mHi = startSize
+      let mBestLines: string[] | null = null
+      let mBestSize = minWrap
+
+      while (mLo < mHi - 0.5) {
+        const mid = (mLo + mHi) / 2
+        const result = measure(mid)
+        if (fits(result)) {
+          mLo = mid
+          mBestLines = result.lines
+          mBestSize = mid
+        } else {
+          mHi = mid
+        }
+      }
+
+      if (mBestLines !== null && mBestSize > lo) {
+        return { lines: mBestLines, fontSize: mBestSize }
+      }
+    }
+  }
+
+  return { lines: final.lines, fontSize: lo }
 }
 
 function parseHexColor(hex: string): { r: number; g: number; b: number } {
