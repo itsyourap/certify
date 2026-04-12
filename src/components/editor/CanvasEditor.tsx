@@ -376,11 +376,17 @@ export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
           }
         }
 
-        // Preview text rendered inside the selected placeholder
-        const previewText = editorState.previewText
-        if (isSelected && previewText) {
+        // Determine preview text for this placeholder:
+        //  • CSV loaded → use the first row's value for this placeholder's name
+        //  • No CSV, placeholder is selected → fall back to the manual previewText
+        const firstRow = useCsvStore.getState().data?.rows[0] ?? null
+        const displayText = firstRow
+          ? (firstRow[p.name] ?? "")
+          : (isSelected ? editorState.previewText : "")
+
+        if (displayText) {
           const layout = computeTextLayout(ctx, {
-            text: previewText,
+            text: displayText,
             boxWidth: pw,
             boxHeight: ph,
             fontSize: p.fontSize,
@@ -425,7 +431,6 @@ export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
             ctx.fillText(line, lineX, startY + li * lineH)
           }
 
-          // Restore baseline for subsequent draws
           ctx.textBaseline = "alphabetic"
         }
       }
