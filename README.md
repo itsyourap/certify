@@ -47,15 +47,7 @@ A browser-based bulk certificate generator. Upload an image or PDF template, dra
 bun install
 ```
 
-### 2. Copy the CanvasKit WASM binary and default fonts to `public/`
-
-```bash
-bun run copy-wasm
-```
-
-This copies `canvaskit.wasm` to `public/wasm/` and the Noto Sans fallback fonts to `public/fonts/`. Run this once after install and again after upgrading `canvaskit-wasm`.
-
-### 3. Start the dev server
+### 2. Start the dev server
 
 ```bash
 bun dev
