@@ -10,6 +10,7 @@
     "copy-wasm": "mkdir -p public/wasm && cp node_modules/canvaskit-wasm/bin/canvaskit.wasm public/wasm/canvaskit.wasm && mkdir -p public/fonts && cp node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff2 public/fonts/NotoSans-Regular.woff2 && cp node_modules/@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff2 public/fonts/NotoSans-Bold.woff2"
   },
   "dependencies": {
+    "@chenglou/pretext": "^0.0.5",
     "@fontsource/noto-sans": "^5.2.10",
     "canvaskit-wasm": "^0.41.1",
     "jszip": "^3.10.1",

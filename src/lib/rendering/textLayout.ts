@@ -1,3 +1,5 @@
+import { prepareWithSegments, measureLineStats, layoutWithLines } from "@chenglou/pretext"
+
 export interface TextLayoutOptions {
   text: string
   boxWidth: number
@@ -22,29 +24,38 @@ function buildCssFont(bold: boolean, italic: boolean, size: number, family: stri
   return `${style}${weight}${size}px ${family}`
 }
 
-function wrapText(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+/** Fast stats via pretext (no line materialization — used in binary search loops) */
+function measureFast(
   text: string,
-  maxWidth: number
+  bold: boolean,
+  italic: boolean,
+  size: number,
+  fontFamily: string,
+  boxWidth: number,
+  lineSpacing: number
+): { lineCount: number; totalHeight: number; maxLineWidth: number } {
+  const cssFont = buildCssFont(bold, italic, size, fontFamily)
+  const prepared = prepareWithSegments(text, cssFont)
+  const { lineCount, maxLineWidth } = measureLineStats(prepared, boxWidth)
+  const totalHeight = lineCount * size * lineSpacing
+  return { lineCount, totalHeight, maxLineWidth }
+}
+
+/** Materialize actual line strings at the given size */
+function buildLines(
+  text: string,
+  bold: boolean,
+  italic: boolean,
+  size: number,
+  fontFamily: string,
+  boxWidth: number,
+  lineSpacing: number
 ): string[] {
-  const words = text.split(/\s+/).filter(Boolean)
-  if (words.length === 0) return [""]
-
-  const lines: string[] = []
-  let current = ""
-
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate
-    } else {
-      if (current) lines.push(current)
-      // If single word is too wide, force it on its own line
-      current = word
-    }
-  }
-  if (current) lines.push(current)
-  return lines
+  const cssFont = buildCssFont(bold, italic, size, fontFamily)
+  const prepared = prepareWithSegments(text, cssFont)
+  const lineH = size * lineSpacing
+  const result = layoutWithLines(prepared, boxWidth, lineH)
+  return result.lines.map((l) => l.text)
 }
 
 export function computeTextLayout(
@@ -54,34 +65,27 @@ export function computeTextLayout(
   const { text, boxWidth, boxHeight, lineSpacing, autoFit, bold, italic, fontFamily } = opts
   const fontSize = opts.fontSize
 
-  // measure() sets ctx.font and returns layout metrics at the given size.
-  // IMPORTANT: ctx.font is always left at whatever size was last measured.
-  // Every return path must call measure(returnedSize) as its last operation
-  // so that ctx.font matches effectiveFontSize for callers that rely on it
-  // (e.g. CanvasEditor calls ctx.measureText/fillText after this function).
-  const measure = (size: number) => {
+  // Callers rely on ctx.font being set to effectiveFontSize after this function
+  // returns so they can call ctx.measureText / ctx.fillText at the right size.
+  // Every return path must call setCtxFont(effectiveSize) as its last step.
+  const setCtxFont = (size: number) => {
     ctx.font = buildCssFont(bold, italic, size, fontFamily)
-    const lines = wrapText(ctx, text, boxWidth)
-    const lineH = size * lineSpacing
-    const totalHeight = lines.length * lineH
-    const maxLineWidth = lines.reduce(
-      (max, l) => Math.max(max, ctx.measureText(l).width),
-      0
-    )
-    return { lines, totalHeight, lineH, maxLineWidth }
   }
 
-  // A result fits only when text is within BOTH box dimensions
   const fits = (r: { totalHeight: number; maxLineWidth: number }) =>
     r.totalHeight <= boxHeight && r.maxLineWidth <= boxWidth
 
+  const measure = (size: number) =>
+    measureFast(text, bold, italic, size, fontFamily, boxWidth, lineSpacing)
+
   if (!autoFit) {
-    // measure() sets ctx.font to fontSize — correct for callers.
-    const { lines, totalHeight } = measure(fontSize)
+    setCtxFont(fontSize)
+    const lines = buildLines(text, bold, italic, fontSize, fontFamily, boxWidth, lineSpacing)
+    const totalHeight = lines.length * fontSize * lineSpacing
     return { lines, effectiveFontSize: fontSize, totalHeight }
   }
 
-  // ── Pass 1: find the largest font where wrapped text fits both dimensions ──
+  // ── Pass 1: binary search [6, fontSize] for the largest font that fits ──
   let lo = 6
   let hi = fontSize
 
@@ -94,63 +98,59 @@ export function computeTextLayout(
   } else {
     lo = hi
   }
-  // ctx.font is at the last mid tested, which may not equal lo.
 
-  // ── Pass 2 (optional): prefer multi-line over a shrunk single line ──
-  // If pass 1 produced a single-line result, look for a larger font that causes
-  // word-wrap (≥2 lines) while still fitting the box.  This is desirable when
-  // the box is tall enough for multiple lines but the optimal single-line font
-  // would just barely fit all words on one line.
+  const pass1 = measure(lo)
+
+  // ── Pass 2 (multi-line preference) ──────────────────────────────────────
+  // If Pass 1 returned a single line, check whether a LARGER font would cause
+  // the text to wrap to ≥2 lines while still fitting both dimensions.
   //
-  // Strategy:
-  //   a) Find the 1→multi transition size (smallest font that wraps to ≥2 lines).
-  //   b) In [transition, fontSize] every size wraps (monotone), so a standard
-  //      binary search for the largest *fitting* size there is correct.
-  //
-  // ctx.font contract: we always call measure(effectiveSize) as the last step
-  // so ctx.font equals effectiveFontSize on return.
+  // We use `Math.floor(boxHeight / lineSpacing)` as the ceiling — this is the
+  // theoretical maximum font size where one line can fill the box height.
+  // Searching above `fontSize` is intentional: with autoFit, we want the
+  // largest readable font, even if that's larger than the configured target.
+  if (pass1.lineCount === 1) {
+    const multiLineCeiling = Math.max(lo, Math.floor(boxHeight / lineSpacing))
 
-  // Peek at the pass-1 result without committing ctx.font yet.
-  const pass1 = measure(lo)           // ctx.font = lo ← correct for default return
-  const pass1Lines = pass1.lines.length
+    if (multiLineCeiling > lo) {
+      const ceilMeasure = measure(multiLineCeiling)
 
-  if (pass1Lines === 1) {
-    // Check whether the text can wrap at all within the configured size ceiling.
-    const ceilLines = measure(fontSize).lines.length  // ctx.font temporarily at fontSize
+      if (ceilMeasure.lineCount > 1) {
+        // a) Find the smallest size that wraps text (1→multi transition)
+        let wLo = lo
+        let wHi = multiLineCeiling
+        while (wLo < wHi - 0.5) {
+          const mid = (wLo + wHi) / 2
+          if (measure(mid).lineCount > 1) wHi = mid
+          else wLo = mid
+        }
+        const minWrapSize = wHi
 
-    if (ceilLines > 1) {
-      // a) Binary-search for the 1→multi transition in [lo, fontSize]
-      let wLo = lo
-      let wHi = fontSize
-      while (wLo < wHi - 0.5) {
-        const mid = (wLo + wHi) / 2
-        if (measure(mid).lines.length > 1) wHi = mid
-        else wLo = mid
-      }
-      const minWrapSize = wHi  // ≈ smallest font producing ≥2 lines
+        // b) Binary search [minWrapSize, multiLineCeiling] for largest fitting multi-line
+        let mLo = minWrapSize
+        let mHi = multiLineCeiling
+        let mBest: number | null = null
+        while (mLo < mHi - 0.5) {
+          const mid = (mLo + mHi) / 2
+          if (fits(measure(mid))) { mLo = mid; mBest = mid }
+          else mHi = mid
+        }
+        // Check the converged lower bound
+        if (fits(measure(mLo))) mBest = mLo
 
-      // b) Largest fitting size in [minWrapSize, fontSize] (all sizes here wrap)
-      let mLo = minWrapSize
-      let mHi = fontSize
-      let mBest: number | null = null
-      while (mLo < mHi - 0.5) {
-        const mid = (mLo + mHi) / 2
-        if (fits(measure(mid))) { mLo = mid; mBest = mid }
-        else mHi = mid
-      }
-
-      if (mBest !== null && mBest > lo) {
-        // measure(mBest) is the last call → ctx.font = mBest ✓
-        const r = measure(mBest)
-        return { lines: r.lines, effectiveFontSize: mBest, totalHeight: r.totalHeight }
+        if (mBest !== null && mBest > lo) {
+          const lines = buildLines(text, bold, italic, mBest, fontFamily, boxWidth, lineSpacing)
+          const totalHeight = lines.length * mBest * lineSpacing
+          setCtxFont(mBest)
+          return { lines, effectiveFontSize: mBest, totalHeight }
+        }
       }
     }
-
-    // No better multi-line result found; restore ctx.font to lo so callers see
-    // the correct font after this function returns.
-    measure(lo)
   }
-  // ctx.font is at lo (set by pass1 measurement or by the restore call above).
 
-  return { lines: pass1.lines, effectiveFontSize: lo, totalHeight: pass1.totalHeight }
+  // Default: return Pass 1 result
+  const lines = buildLines(text, bold, italic, lo, fontFamily, boxWidth, lineSpacing)
+  const totalHeight = lines.length * lo * lineSpacing
+  setCtxFont(lo)
+  return { lines, effectiveFontSize: lo, totalHeight }
 }

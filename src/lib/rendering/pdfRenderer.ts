@@ -76,12 +76,15 @@ function fitTextPdf(
 
   // Multi-line preference: if single-line result, look for a larger font that
   // wraps to multiple lines and still fits.
+  // Use boxHeight / lineSpacing as ceiling so we can find fonts above startSize
+  // that naturally wrap — this produces larger, more readable multi-line text.
   if (final.lines.length === 1) {
-    const atCeiling = measure(startSize)
+    const multiLineCeiling = Math.max(lo, Math.floor(boxHeight / lineSpacing))
+    const atCeiling = measure(multiLineCeiling)
     if (atCeiling.lines.length > 1) {
-      // Find minimum wrapping size in [lo, startSize]
+      // Find minimum wrapping size in [lo, multiLineCeiling]
       let wLo = lo
-      let wHi = startSize
+      let wHi = multiLineCeiling
       while (wLo < wHi - 0.5) {
         const mid = (wLo + wHi) / 2
         if (measure(mid).lines.length > 1) {
@@ -94,7 +97,7 @@ function fitTextPdf(
 
       // Above minWrap all sizes wrap; find largest fitting one
       let mLo = minWrap
-      let mHi = startSize
+      let mHi = multiLineCeiling
       let mBestLines: string[] | null = null
       let mBestSize = minWrap
 
@@ -108,6 +111,12 @@ function fitTextPdf(
         } else {
           mHi = mid
         }
+      }
+      // Check converged lower bound
+      const finalCheck = measure(mLo)
+      if (fits(finalCheck)) {
+        mBestLines = finalCheck.lines
+        mBestSize = mLo
       }
 
       if (mBestLines !== null && mBestSize > lo) {
