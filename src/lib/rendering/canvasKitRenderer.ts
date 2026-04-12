@@ -130,7 +130,10 @@ export function renderCertificateToBuffer(
 
       for (let i = 0; i < layout.lines.length; i++) {
         const line = layout.lines[i]
-        const lineWidth = font.measureText(line)
+        // CanvasKit has no measureText(); sum advance widths via glyph metrics.
+        const glyphWidths = font.getGlyphWidths(font.getGlyphIDs(line))
+        let lineWidth = 0
+        for (let j = 0; j < glyphWidths.length; j++) lineWidth += glyphWidths[j]
 
         let lineX: number
         if (ph.textAlign === "left") {
