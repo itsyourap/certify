@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, useEffect } from "react"
 import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useCsvStore } from "@certify/lib/store/csvStore"
 import { getFontPath, BOLD_FONT_PATH } from "@certify/lib/rendering/fontMap"
@@ -24,6 +24,15 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
   const [missingPlaceholders, setMissingPlaceholders] = useState<string[]>([])
 
   const workerRef = useRef<Worker | null>(null)
+
+  const isPdfAvailable = useTemplateStore.getState().config?.templateType === "pdf"
+
+  // Reset to PNG if the template is an image (PDF not supported for image templates)
+  useEffect(() => {
+    if (open && !isPdfAvailable) {
+      setFormat("png")
+    }
+  }, [open, isPdfAvailable])
 
   const handleClose = () => {
     workerRef.current?.terminate()
@@ -253,20 +262,36 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
                   Output format
                 </legend>
                 <div className="flex gap-3">
-                  {(["png", "pdf"] as OutputFormat[]).map((f) => (
-                    <label key={f} className="flex items-center gap-2 cursor-pointer">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="format"
+                      value="png"
+                      checked={format === "png"}
+                      onChange={() => setFormat("png")}
+                      className="text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="text-sm font-medium text-gray-700 uppercase dark:text-gray-300">PNG</span>
+                  </label>
+                  {isPdfAvailable && (
+                    <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="radio"
                         name="format"
-                        value={f}
-                        checked={format === f}
-                        onChange={() => setFormat(f)}
+                        value="pdf"
+                        checked={format === "pdf"}
+                        onChange={() => setFormat("pdf")}
                         className="text-blue-600 focus:ring-blue-500"
                       />
-                      <span className="text-sm font-medium text-gray-700 uppercase dark:text-gray-300">{f}</span>
+                      <span className="text-sm font-medium text-gray-700 uppercase dark:text-gray-300">PDF</span>
                     </label>
-                  ))}
+                  )}
                 </div>
+                {!isPdfAvailable && (
+                  <p className="text-xs text-gray-400 mt-1.5 dark:text-gray-500">
+                    PDF output requires a PDF template. Image templates only support PNG output.
+                  </p>
+                )}
               </fieldset>
 
               {format === "png" && (
@@ -274,7 +299,7 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
                   Images are generated at the original template resolution using Skia WASM (CanvasKit).
                 </p>
               )}
-              {format === "pdf" && (
+              {format === "pdf" && isPdfAvailable && (
                 <p className="text-xs text-gray-400 bg-gray-50 rounded-md px-3 py-2 dark:bg-gray-700 dark:text-gray-400">
                   Text is embedded directly into a copy of the template PDF using pdf-lib.
                 </p>
