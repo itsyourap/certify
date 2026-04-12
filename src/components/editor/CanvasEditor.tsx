@@ -258,6 +258,10 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
 
       const t = buildTransform(cw, ch, cfg.templateWidth, cfg.templateHeight, currentZoom, editorState.panX, editorState.panY)
 
+      // ── Fill canvas background (area outside the template) ──
+      ctx.fillStyle = isDark ? "#111827" : "#f3f4f6"
+      ctx.fillRect(0, 0, cw, ch)
+
       // ── Draw checkerboard background (for transparency) ──
       const cbSize = 12
       const cbA = isDark ? "#1e293b" : "#e5e7eb"
@@ -685,7 +689,7 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
   }
 
   return (
-    <div ref={containerRef} className="relative w-full h-full bg-gray-100 overflow-hidden">
+    <div ref={containerRef} className="relative w-full h-full bg-gray-100 dark:bg-gray-900 overflow-hidden">
       <canvas
         ref={canvasRef}
         tabIndex={0}
