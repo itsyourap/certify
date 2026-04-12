@@ -13,6 +13,7 @@ import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useCsvStore } from "@certify/lib/store/csvStore"
 import { useEditorStore } from "@certify/lib/store/editorStore"
 import { Button } from "@certify/components/ui/Button"
+import type { TemplateConfig } from "@certify/types"
 
 type ModalState = "none" | "template" | "csv" | "fonts" | "generate" | "help"
 
@@ -64,6 +65,51 @@ export function EditorShell() {
     }
   }
 
+  /** Called when Load JSON restores a saved template. Handles image and PDF cases. */
+  const handleRestoreTemplate = async (config: TemplateConfig, file?: File) => {
+    useEditorStore.getState().reset()
+
+    if (!file) {
+      // No embedded template — just restore the config (canvas will be empty)
+      useTemplateStore.getState().loadConfig(config)
+      return
+    }
+
+    if (config.templateType === "pdf") {
+      useTemplateStore.getState().setTemplate(config, file)
+      const pageCount = config.pageCount ?? 1
+      setPdfPageCount(pageCount)
+      setPdfBitmaps({})
+
+      // Render page 1 so the canvas is not blank
+      try {
+        const pdfjsLib = await import("pdfjs-dist")
+        pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+          "pdfjs-dist/build/pdf.worker.mjs",
+          import.meta.url
+        ).href
+
+        const arrayBuffer = await file.arrayBuffer()
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
+        const page = await pdf.getPage(1)
+        const viewport = page.getViewport({ scale: 2 })
+        const canvas = document.createElement("canvas")
+        canvas.width = viewport.width
+        canvas.height = viewport.height
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await page.render({ canvas, viewport } as any).promise
+        const bitmap = await createImageBitmap(canvas)
+        setPdfBitmaps({ 1: bitmap })
+      } catch {
+        // Non-fatal — PDF will render as blank until the user navigates pages
+      }
+    } else {
+      useTemplateStore.getState().setTemplate(config, file)
+      setPdfBitmaps({})
+      setPdfPageCount(0)
+    }
+  }
+
   const goToPage = (pageNum: number) => {
     if (pageNum < 1 || pageNum > pdfPageCount) return
     useEditorStore.getState().setCurrentPage(pageNum)
@@ -83,6 +129,7 @@ export function EditorShell() {
         onManageFonts={() => setModal("fonts")}
         onGenerate={() => setModal("generate")}
         onHowToUse={() => setModal("help")}
+        onRestoreTemplate={handleRestoreTemplate}
       />
 
       {/* Main content area */}

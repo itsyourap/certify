@@ -14,9 +14,10 @@ interface ToolbarProps {
   onManageFonts: () => void
   onGenerate: () => void
   onHowToUse: () => void
+  onRestoreTemplate: (config: import("@certify/types").TemplateConfig, file?: File) => void
 }
 
-export function Toolbar({ onUploadTemplate, onUploadCsv, onManageFonts, onGenerate, onHowToUse }: ToolbarProps) {
+export function Toolbar({ onUploadTemplate, onUploadCsv, onManageFonts, onGenerate, onHowToUse, onRestoreTemplate }: ToolbarProps) {
   const jsonInputRef = useRef<HTMLInputElement>(null)
 
   const config = useTemplateStore((s) => s.config)
@@ -26,17 +27,18 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onManageFonts, onGenera
   const activeTool = useEditorStore((s) => s.activeTool)
   const { dark, toggle: toggleTheme } = useTheme()
 
-  const handleSaveJson = () => {
-    if (config) exportTemplate(config)
+  const handleSaveJson = async () => {
+    if (!config) return
+    const templateFile = useTemplateStore.getState().templateFile
+    await exportTemplate(config, templateFile)
   }
 
   const handleLoadJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     importTemplate(file)
-      .then((loaded) => {
-        useTemplateStore.getState().loadConfig(loaded)
-        useEditorStore.getState().reset()
+      .then(({ config: loaded, templateFile }) => {
+        onRestoreTemplate(loaded, templateFile)
       })
       .catch((err) => alert(`Failed to load template: ${err.message}`))
     e.target.value = ""
