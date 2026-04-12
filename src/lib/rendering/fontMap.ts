@@ -1,20 +1,27 @@
 /**
  * Maps font family names to paths under /public/fonts/.
  * Falls back to the default font when a specific family isn't found.
- * Uses WOFF format for CanvasKit compatibility.
+ *
+ * CanvasKit WASM supports WOFF2 (Brotli-compressed) but NOT WOFF1
+ * (zlib-compressed). Always use .woff2 files here.
  */
+
+const REGULAR = "/fonts/NotoSans-Regular.woff2"
+const BOLD = "/fonts/NotoSans-Bold.woff2"
+
 export const FONT_PATH_MAP: Record<string, string> = {
-  Arial: "/fonts/NotoSans-Regular.woff",
-  Georgia: "/fonts/NotoSans-Regular.woff",
-  "Times New Roman": "/fonts/NotoSans-Regular.woff",
-  "Courier New": "/fonts/NotoSans-Regular.woff",
-  Verdana: "/fonts/NotoSans-Regular.woff",
-  Helvetica: "/fonts/NotoSans-Regular.woff",
-  "Trebuchet MS": "/fonts/NotoSans-Regular.woff",
-  Roboto: "/fonts/NotoSans-Regular.woff",
+  Arial: REGULAR,
+  Georgia: REGULAR,
+  "Times New Roman": REGULAR,
+  "Courier New": REGULAR,
+  Verdana: REGULAR,
+  Helvetica: REGULAR,
+  "Trebuchet MS": REGULAR,
+  Roboto: REGULAR,
 }
 
-export const DEFAULT_FONT_PATH = "/fonts/NotoSans-Regular.woff"
+export const DEFAULT_FONT_PATH = REGULAR
+export const BOLD_FONT_PATH = BOLD
 
 export const AVAILABLE_FONTS = Object.keys(FONT_PATH_MAP)
 

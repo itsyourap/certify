@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useCsvStore } from "@certify/lib/store/csvStore"
-import { getFontPath } from "@certify/lib/rendering/fontMap"
+import { getFontPath, BOLD_FONT_PATH } from "@certify/lib/rendering/fontMap"
 import { Button } from "@certify/components/ui/Button"
 import type { OutputFormat, WorkerOutboundMessage } from "@certify/types"
 
@@ -44,19 +44,26 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
     setProgress({ current: 0, total: csvData.rows.length })
 
     try {
-      // Fetch font ArrayBuffers for each unique fontFamily in placeholders
+      // Fetch font ArrayBuffers for each unique fontFamily in placeholders.
+      // Always include the bold variant so CanvasKit's FontMgr can match
+      // weight 700 when bold placeholders are present.
       const uniqueFamilies = [...new Set(config.placeholders.map((p) => p.fontFamily))]
       const fonts: Record<string, ArrayBuffer> = {}
 
-      for (const family of uniqueFamilies) {
+      const fontPaths = new Set<string>()
+      for (const family of uniqueFamilies) fontPaths.add(getFontPath(family))
+      // Ensure the bold face is available for weight-700 matching
+      fontPaths.add(BOLD_FONT_PATH)
+
+      let fontIndex = 0
+      for (const path of fontPaths) {
         try {
-          const path = getFontPath(family)
           const resp = await fetch(path)
           if (resp.ok) {
-            fonts[family] = await resp.arrayBuffer()
+            fonts[`font_${fontIndex++}`] = await resp.arrayBuffer()
           }
         } catch {
-          // Skip fonts that fail to load — CanvasKit will use its default
+          // Skip fonts that fail to load — renderer falls back to loaded fonts
         }
       }
 

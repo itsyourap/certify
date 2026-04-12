@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "copy-wasm": "mkdir -p public/wasm && cp node_modules/canvaskit-wasm/bin/canvaskit.wasm public/wasm/canvaskit.wasm"
+    "copy-wasm": "mkdir -p public/wasm && cp node_modules/canvaskit-wasm/bin/canvaskit.wasm public/wasm/canvaskit.wasm && mkdir -p public/fonts && cp node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff2 public/fonts/NotoSans-Regular.woff2 && cp node_modules/@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff2 public/fonts/NotoSans-Bold.woff2"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.2.10",

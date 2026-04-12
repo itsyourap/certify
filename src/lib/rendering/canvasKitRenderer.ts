@@ -42,11 +42,18 @@ export function renderCertificateToBuffer(
 ): Uint8Array {
   const { templateWidth: W, templateHeight: H, placeholders } = config
 
-  // Build a font manager from all provided font buffers
+  // Build a font manager from all provided font buffers.
+  // FontMgr.FromData requires WOFF2 or TTF/OTF data — WOFF1 returns null.
   const fontDataArrays = Object.values(fonts).map((buf) => new Uint8Array(buf))
-  const fontMgr = fontDataArrays.length > 0
+  const fontMgr = (fontDataArrays.length > 0
     ? ck.FontMgr.FromData(...fontDataArrays)
-    : ck.FontMgr.RefDefault()
+    : null) ?? ck.FontMgr.RefDefault()
+
+  // Discover the first family name actually loaded into this manager so we
+  // can fall back to it when the requested family name doesn't match.
+  const fallbackFamily = fontMgr.countFamilies() > 0
+    ? fontMgr.getFamilyName(0)
+    : ""
 
   // Decode template image
   const templateBytes = new Uint8Array(templateImageData)
@@ -107,13 +114,19 @@ export function renderCertificateToBuffer(
       paint.setAntiAlias(true)
       paint.setColor(ck.Color4f(r, g, b, 1.0))
 
-      // Determine font family name to look up in fontMgr
-      const family = ph.fontFamily
-      const font = new ck.Font(fontMgr.matchFamilyStyle(family, {
+      // Resolve typeface: try the requested family first, fall back to the
+      // first loaded family (e.g. "Noto Sans") if there's no exact match.
+      // matchFamilyStyle returns null when the family isn't found; passing
+      // null to new ck.Font() silently produces a font that draws nothing.
+      const style = {
         weight: ph.fontWeight === "bold" ? 700 : 400,
         slant: ph.fontStyle === "italic" ? ck.FontSlant.Italic : ck.FontSlant.Upright,
         width: ck.FontWidth.Normal,
-      }), effectiveSize)
+      }
+      const typeface =
+        fontMgr.matchFamilyStyle(ph.fontFamily, style) ??
+        fontMgr.matchFamilyStyle(fallbackFamily, style)
+      const font = new ck.Font(typeface ?? null, effectiveSize)
 
       // Total text block height for vertical alignment
       const totalTextH = layout.lines.length * lineH
