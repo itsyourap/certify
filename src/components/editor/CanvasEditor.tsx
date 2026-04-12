@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react"
 import type { Placeholder, ResizeHandle } from "@certify/types"
 import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useEditorStore } from "@certify/lib/store/editorStore"
+import { useFontStore } from "@certify/lib/store/fontStore"
 import { computeTextLayout } from "@certify/lib/rendering/textLayout"
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -194,6 +195,31 @@ export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
   const templateType = useTemplateStore((s) => s.config?.templateType)
   const zoom = useEditorStore((s) => s.zoom)
   const activeTool = useEditorStore((s) => s.activeTool)
+
+  // ── Register @font-face for custom fonts so canvas ctx.font can use them ──
+  useEffect(() => {
+    return useFontStore.subscribe(async (state) => {
+      for (const [id, font] of Object.entries(state.customFonts)) {
+        const cssFamily = `custom-${id}`
+        // Skip if already registered
+        if ([...document.fonts].some((f) => f.family === cssFamily)) continue
+        const mime =
+          font.format === "woff2" ? "font/woff2" :
+          font.format === "otf"   ? "font/otf"   : "font/ttf"
+        const blob = new Blob([font.data], { type: mime })
+        const url = URL.createObjectURL(blob)
+        try {
+          const face = new FontFace(cssFamily, `url(${url})`)
+          await face.load()
+          document.fonts.add(face)
+        } catch {
+          // Malformed font — ignore silently
+        } finally {
+          URL.revokeObjectURL(url)
+        }
+      }
+    })
+  }, [])
 
   // ── Load background image for image templates ──
   // PDF templates use pdfBitmapsRef directly in the RAF loop.

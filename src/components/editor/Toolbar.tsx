@@ -11,10 +11,11 @@ import { Button } from "@certify/components/ui/Button"
 interface ToolbarProps {
   onUploadTemplate: () => void
   onUploadCsv: () => void
+  onManageFonts: () => void
   onGenerate: () => void
 }
 
-export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarProps) {
+export function Toolbar({ onUploadTemplate, onUploadCsv, onManageFonts, onGenerate }: ToolbarProps) {
   const jsonInputRef = useRef<HTMLInputElement>(null)
 
   const config = useTemplateStore((s) => s.config)
@@ -67,6 +68,11 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
       {/* Template */}
       <Button variant="secondary" size="sm" onClick={onUploadTemplate}>
         Template
+      </Button>
+
+      {/* Fonts */}
+      <Button variant="secondary" size="sm" onClick={onManageFonts}>
+        Fonts
       </Button>
 
       {/* CSV */}

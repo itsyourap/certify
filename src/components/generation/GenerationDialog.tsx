@@ -4,6 +4,7 @@ import { useRef, useState } from "react"
 import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useCsvStore } from "@certify/lib/store/csvStore"
 import { getFontPath, BOLD_FONT_PATH } from "@certify/lib/rendering/fontMap"
+import { useFontStore } from "@certify/lib/store/fontStore"
 import { Button } from "@certify/components/ui/Button"
 import type { OutputFormat, WorkerOutboundMessage } from "@certify/types"
 
@@ -47,8 +48,11 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
       const uniqueFamilies = [...new Set(config.placeholders.map((p) => p.fontFamily))]
       const fonts: Record<string, ArrayBuffer> = {}
 
+      // Fetch system font files
       const fontPaths = new Set<string>()
-      for (const family of uniqueFamilies) fontPaths.add(getFontPath(family))
+      for (const family of uniqueFamilies) {
+        if (!family.startsWith("custom:")) fontPaths.add(getFontPath(family))
+      }
       fontPaths.add(BOLD_FONT_PATH)
 
       let fontIndex = 0
@@ -61,6 +65,16 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
         } catch {
           // Skip fonts that fail to load
         }
+      }
+
+      // Collect custom font buffers (keyed by font ID without "custom:" prefix)
+      const storeCustomFonts = useFontStore.getState().customFonts
+      const customFonts: Record<string, ArrayBuffer> = {}
+      for (const family of uniqueFamilies) {
+        if (!family.startsWith("custom:")) continue
+        const id = family.slice(7)
+        const fontDef = storeCustomFonts[id]
+        if (fontDef) customFonts[id] = fontDef.data
       }
 
       const templateImageData = await templateFile.arrayBuffer()
@@ -141,6 +155,7 @@ export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
           csvRows: csvData.rows,
           outputFormat: format,
           fonts,
+          customFonts,
           pageImageBuffers,
         },
         transferables

@@ -5,6 +5,66 @@
 import { PDFDocument, PDFPage, rgb, StandardFonts, PDFFont } from "pdf-lib"
 import type { TemplateConfig, Placeholder } from "@certify/types"
 
+// ─── Custom-font helpers ──────────────────────────────────────────────────────
+
+/**
+ * Detect font format from file magic bytes.
+ * pdf-lib (via fontkit) only supports TTF and OTF for embedding;
+ * WOFF/WOFF2 require prior decompression.
+ */
+function detectFontFormat(buf: ArrayBuffer): "ttf" | "otf" | "woff" | "woff2" | "unknown" {
+  const view = new Uint8Array(buf.slice(0, 4))
+  const tag = String.fromCharCode(view[0], view[1], view[2], view[3])
+  if (tag === "wOF2") return "woff2"
+  if (tag === "wOFF") return "woff"
+  if (tag === "OTTO") return "otf"
+  if (view[0] === 0 && view[1] === 1) return "ttf"
+  if (tag === "true" || tag === "typ1") return "ttf"
+  return "unknown"
+}
+
+/** Cache embedded fonts per document to avoid re-embedding the same font data. */
+const embedCache = new WeakMap<PDFDocument, Map<string, PDFFont>>()
+
+async function getEmbeddedFont(
+  pdfDoc: PDFDocument,
+  ph: Placeholder,
+  customFonts: Record<string, ArrayBuffer>
+): Promise<PDFFont> {
+  // Initialise per-document cache
+  if (!embedCache.has(pdfDoc)) embedCache.set(pdfDoc, new Map())
+  const cache = embedCache.get(pdfDoc)!
+
+  const cacheKey = `${ph.fontFamily}|${ph.fontWeight}|${ph.fontStyle}`
+  if (cache.has(cacheKey)) return cache.get(cacheKey)!
+
+  let font: PDFFont
+
+  if (ph.fontFamily.startsWith("custom:")) {
+    const id = ph.fontFamily.slice(7)
+    const buf = customFonts[id]
+    if (buf) {
+      const fmt = detectFontFormat(buf)
+      if (fmt === "ttf" || fmt === "otf") {
+        try {
+          font = await pdfDoc.embedFont(buf, { subset: true })
+          cache.set(cacheKey, font)
+          return font
+        } catch {
+          // Fall through to standard font
+        }
+      }
+      // WOFF/WOFF2 are not directly embeddable — fall through to standard font
+    }
+  }
+
+  // Standard font fallback
+  const standardFont = pickStandardFont(ph)
+  font = await pdfDoc.embedFont(standardFont)
+  cache.set(cacheKey, font)
+  return font
+}
+
 /** Word-wrap using pdf-lib font metrics (no canvas needed) */
 function wrapTextPdf(
   text: string,
@@ -175,7 +235,8 @@ async function renderPlaceholdersOnPage(
   pdfDoc: PDFDocument,
   page: PDFPage,
   placeholders: Placeholder[],
-  row: Record<string, string>
+  row: Record<string, string>,
+  customFonts: Record<string, ArrayBuffer>
 ): Promise<void> {
   const { width: pageW, height: pageH } = page.getSize()
 
@@ -188,8 +249,7 @@ async function renderPlaceholdersOnPage(
     const boxW = ph.width * pageW
     const boxH = ph.height * pageH
 
-    const standardFont = pickStandardFont(ph)
-    const font = await pdfDoc.embedFont(standardFont)
+    const font = await getEmbeddedFont(pdfDoc, ph, customFonts)
 
     const { lines, fontSize } = ph.autoFit
       ? fitTextPdf(text, font, ph.fontSize, boxW, boxH, ph.lineSpacing)
@@ -237,11 +297,15 @@ async function renderPlaceholdersOnPage(
 /**
  * Renders one certificate by overlaying text on all pages of the template PDF.
  * Returns raw PDF bytes.
+ *
+ * @param customFonts - ArrayBuffers keyed by CustomFont.id (TTF/OTF for embedding;
+ *                      WOFF2 fonts fall back to a standard PDF font).
  */
 export async function renderCertificateToPdf(
   templatePdfBytes: ArrayBuffer,
   config: TemplateConfig,
-  row: Record<string, string>
+  row: Record<string, string>,
+  customFonts: Record<string, ArrayBuffer> = {}
 ): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.load(templatePdfBytes)
   const pages = pdfDoc.getPages()
@@ -250,7 +314,7 @@ export async function renderCertificateToPdf(
     const pageNum = pageIdx + 1
     const pagePlaceholders = config.placeholders.filter((ph) => (ph.page ?? 1) === pageNum)
     if (pagePlaceholders.length === 0) continue
-    await renderPlaceholdersOnPage(pdfDoc, pages[pageIdx], pagePlaceholders, row)
+    await renderPlaceholdersOnPage(pdfDoc, pages[pageIdx], pagePlaceholders, row, customFonts)
   }
 
   return pdfDoc.save()

@@ -18,10 +18,19 @@ export interface TextLayoutResult {
   totalHeight: number
 }
 
+/**
+ * Converts a fontFamily value (possibly `"custom:{id}"`) to the CSS family
+ * name that must have been registered via FontFace API before use.
+ */
+function toCssFamilyName(family: string): string {
+  if (family.startsWith("custom:")) return `"custom-${family.slice(7)}"`
+  return family
+}
+
 function buildCssFont(bold: boolean, italic: boolean, size: number, family: string): string {
   const style = italic ? "italic " : ""
   const weight = bold ? "bold " : ""
-  return `${style}${weight}${size}px ${family}`
+  return `${style}${weight}${size}px ${toCssFamilyName(family)}`
 }
 
 /** Fast stats via pretext (no line materialization — used in binary search loops) */

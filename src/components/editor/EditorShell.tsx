@@ -6,13 +6,14 @@ import { PropertyPanel } from "./PropertyPanel"
 import { Toolbar } from "./Toolbar"
 import { TemplateUploader } from "@certify/components/upload/TemplateUploader"
 import { CsvUploader } from "@certify/components/upload/CsvUploader"
+import { FontUploader } from "@certify/components/upload/FontUploader"
 import { GenerationDialog } from "@certify/components/generation/GenerationDialog"
 import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useCsvStore } from "@certify/lib/store/csvStore"
 import { useEditorStore } from "@certify/lib/store/editorStore"
 import { Button } from "@certify/components/ui/Button"
 
-type ModalState = "none" | "template" | "csv" | "generate"
+type ModalState = "none" | "template" | "csv" | "fonts" | "generate"
 
 export function EditorShell() {
   const [modal, setModal] = useState<ModalState>("none")
@@ -78,6 +79,7 @@ export function EditorShell() {
       <Toolbar
         onUploadTemplate={() => setModal("template")}
         onUploadCsv={() => setModal("csv")}
+        onManageFonts={() => setModal("fonts")}
         onGenerate={() => setModal("generate")}
       />
 
@@ -152,6 +154,28 @@ export function EditorShell() {
           )}
           <div className="flex-1" />
           <span className="text-gray-400 text-[10px] dark:text-gray-600">Draw on canvas to add placeholders · Delete key to remove</span>
+        </div>
+      )}
+
+      {/* Font manager modal */}
+      {modal === "fonts" && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center">
+          <div
+            className="absolute inset-0 bg-black/30 backdrop-blur-sm"
+            onClick={() => setModal("none")}
+          />
+          <div className="relative z-10 w-full max-w-sm mx-4 bg-white rounded-xl shadow-xl p-5 dark:bg-gray-800">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Custom Fonts</h2>
+              <button
+                onClick={() => setModal("none")}
+                className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+              >
+                ✕
+              </button>
+            </div>
+            <FontUploader onClose={() => setModal("none")} />
+          </div>
         </div>
       )}
 

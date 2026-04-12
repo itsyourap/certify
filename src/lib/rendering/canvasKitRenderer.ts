@@ -38,22 +38,38 @@ export function renderCertificateToBuffer(
   templateImageData: ArrayBuffer,
   config: TemplateConfig,
   row: Record<string, string>,
-  fonts: Record<string, ArrayBuffer>
+  fonts: Record<string, ArrayBuffer>,
+  customFonts: Record<string, ArrayBuffer> = {}
 ): Uint8Array {
   const { templateWidth: W, templateHeight: H, placeholders } = config
 
-  // Build a font manager from all provided font buffers.
-  // FontMgr.FromData requires WOFF2 or TTF/OTF data — WOFF1 returns null.
-  const fontDataArrays = Object.values(fonts).map((buf) => new Uint8Array(buf))
+  // Build a font manager from system fonts + custom fonts.
+  // FontMgr.FromData requires WOFF2 or TTF/OTF — WOFF1 returns null.
+  const allFontBuffers = [
+    ...Object.values(fonts),
+    ...Object.values(customFonts),
+  ]
+  const fontDataArrays = allFontBuffers.map((buf) => new Uint8Array(buf))
   const fontMgr = (fontDataArrays.length > 0
     ? ck.FontMgr.FromData(...fontDataArrays)
     : null) ?? ck.FontMgr.RefDefault()
 
-  // Discover the first family name actually loaded into this manager so we
-  // can fall back to it when the requested family name doesn't match.
+  // Discover the first family name as a fallback for unmatched requests.
   const fallbackFamily = fontMgr.countFamilies() > 0
     ? fontMgr.getFamilyName(0)
     : ""
+
+  // Pre-build a mapping from custom font ID → embedded family name so we can
+  // call matchFamilyStyle with the actual name stored in the font file.
+  // We probe by creating a single-font FontMgr for each custom buffer.
+  const customFamilyNames = new Map<string, string>()
+  for (const [id, buf] of Object.entries(customFonts)) {
+    const mini = ck.FontMgr.FromData(new Uint8Array(buf))
+    if (mini && mini.countFamilies() > 0) {
+      customFamilyNames.set(id, mini.getFamilyName(0))
+      mini.delete()
+    }
+  }
 
   // Decode template image
   const templateBytes = new Uint8Array(templateImageData)
@@ -123,8 +139,17 @@ export function renderCertificateToBuffer(
         slant: ph.fontStyle === "italic" ? ck.FontSlant.Italic : ck.FontSlant.Upright,
         width: ck.FontWidth.Normal,
       }
+
+      // Resolve the family name: custom fonts use their embedded name,
+      // system fonts use the placeholder's fontFamily string directly.
+      let resolvedFamily = ph.fontFamily
+      if (ph.fontFamily.startsWith("custom:")) {
+        const id = ph.fontFamily.slice(7)
+        resolvedFamily = customFamilyNames.get(id) ?? fallbackFamily
+      }
+
       const typeface =
-        fontMgr.matchFamilyStyle(ph.fontFamily, style) ??
+        fontMgr.matchFamilyStyle(resolvedFamily, style) ??
         fontMgr.matchFamilyStyle(fallbackFamily, style)
       const font = new ck.Font(typeface ?? null, effectiveSize)
 

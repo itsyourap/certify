@@ -1,3 +1,15 @@
+// ─── Custom Font ─────────────────────────────────────────────────────────────
+
+export interface CustomFont {
+  id: string
+  /** User-visible display name, e.g. "MyBrandFont" */
+  name: string
+  /** File extension of the uploaded font */
+  format: "woff2" | "ttf" | "otf"
+  /** Raw font file bytes */
+  data: ArrayBuffer
+}
+
 // ─── Placeholder ────────────────────────────────────────────────────────────
 
 export interface Placeholder {
@@ -65,8 +77,10 @@ export interface WorkerGenerateRequest {
   templateImageData: ArrayBuffer
   csvRows: Record<string, string>[]
   outputFormat: OutputFormat
-  /** Font file contents keyed by fontFamily name */
+  /** System font file contents keyed by an opaque index string */
   fonts: Record<string, ArrayBuffer>
+  /** Custom font ArrayBuffers keyed by CustomFont.id (no "custom:" prefix) */
+  customFonts?: Record<string, ArrayBuffer>
   /**
    * Pre-rendered PNG images of each PDF page (1-indexed).
    * Required when templateType is "pdf" and outputFormat is "png".

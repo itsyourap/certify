@@ -34,7 +34,7 @@ function sendError(message: string): void {
 self.onmessage = async (e: MessageEvent<WorkerGenerateRequest>) => {
   if (e.data.type !== "generate") return
 
-  const { templateConfig: config, templateImageData, csvRows, outputFormat, fonts, pageImageBuffers } = e.data
+  const { templateConfig: config, templateImageData, csvRows, outputFormat, fonts, customFonts = {}, pageImageBuffers } = e.data
   const total = csvRows.length
 
   if (total === 0) {
@@ -62,13 +62,13 @@ self.onmessage = async (e: MessageEvent<WorkerGenerateRequest>) => {
 
             const pagePlaceholders = config.placeholders.filter((p) => (p.page ?? 1) === pageNum)
             const pageConfig = { ...config, placeholders: pagePlaceholders }
-            const data = renderCertificateToBuffer(ck, pageImgBuf, pageConfig, row, fonts)
+            const data = renderCertificateToBuffer(ck, pageImgBuf, pageConfig, row, fonts, customFonts)
             const filename = pageCount > 1 ? `${baseName}_p${pageNum}` : baseName
             certificates.push({ filename, data })
           }
         } else {
           // Image template — single output per row
-          const data = renderCertificateToBuffer(ck, templateImageData, config, row, fonts)
+          const data = renderCertificateToBuffer(ck, templateImageData, config, row, fonts, customFonts)
           certificates.push({ filename: baseName, data })
         }
 
@@ -78,7 +78,7 @@ self.onmessage = async (e: MessageEvent<WorkerGenerateRequest>) => {
       // PDF output — pdf-lib handles all pages natively
       for (let i = 0; i < total; i++) {
         const row = csvRows[i]
-        const data = await renderCertificateToPdf(templateImageData, config, row)
+        const data = await renderCertificateToPdf(templateImageData, config, row, customFonts)
         const filename = sanitizeFilename(row["name"] ?? row["Name"] ?? row[Object.keys(row)[0]] ?? `certificate_${i + 1}`)
         certificates.push({ filename, data })
         sendProgress(i + 1, total)
