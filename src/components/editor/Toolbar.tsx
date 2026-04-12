@@ -20,6 +20,7 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
   const csvData = useCsvStore((s) => s.data)
   const selectedId = useEditorStore((s) => s.selectedId)
   const zoom = useEditorStore((s) => s.zoom)
+  const activeTool = useEditorStore((s) => s.activeTool)
 
   const handleSaveJson = () => {
     if (config) exportTemplate(config)
@@ -72,6 +73,45 @@ export function Toolbar({ onUploadTemplate, onUploadCsv, onGenerate }: ToolbarPr
           </span>
         )}
       </Button>
+
+      {/* Divider */}
+      <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+
+      {/* Tool toggle */}
+      <div className="flex items-center rounded-md border border-gray-200 overflow-hidden shrink-0">
+        <button
+          onClick={() => useEditorStore.getState().setActiveTool("pan")}
+          title="Pan — drag to move the canvas"
+          className={[
+            "flex items-center gap-1 px-2.5 py-1 text-xs transition-colors",
+            activeTool === "pan"
+              ? "bg-blue-50 text-blue-700 font-medium"
+              : "bg-white text-gray-600 hover:bg-gray-50",
+          ].join(" ")}
+        >
+          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75}
+              d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 013 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
+          </svg>
+          Pan
+        </button>
+        <button
+          onClick={() => useEditorStore.getState().setActiveTool("placeholder")}
+          title="Edit — draw and select placeholders"
+          className={[
+            "flex items-center gap-1 px-2.5 py-1 text-xs border-l border-gray-200 transition-colors",
+            activeTool === "placeholder"
+              ? "bg-blue-50 text-blue-700 font-medium"
+              : "bg-white text-gray-600 hover:bg-gray-50",
+          ].join(" ")}
+        >
+          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75}
+              d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+          </svg>
+          Edit
+        </button>
+      </div>
 
       {/* Divider */}
       <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />

@@ -64,13 +64,15 @@ function buildTransform(
   canvasH: number,
   templateW: number,
   templateH: number,
-  zoom: number
+  zoom: number,
+  panX = 0,
+  panY = 0
 ): CanvasTransform {
   const displayW = templateW * zoom
   const displayH = templateH * zoom
   return {
-    templateOffsetX: (canvasW - displayW) / 2,
-    templateOffsetY: (canvasH - displayH) / 2,
+    templateOffsetX: (canvasW - displayW) / 2 + panX,
+    templateOffsetY: (canvasH - displayH) / 2 + panY,
     displayW,
     displayH,
     zoom,
@@ -167,17 +169,26 @@ interface CanvasEditorProps {
   pdfBitmap: ImageBitmap | null
 }
 
+interface PanDrag {
+  startMouseX: number
+  startMouseY: number
+  startPanX: number
+  startPanY: number
+}
+
 export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const rafRef = useRef<number>(0)
   const bgRef = useRef<HTMLImageElement | ImageBitmap | null>(null)
+  const panDragRef = useRef<PanDrag | null>(null)
 
   // Read store state in RAF — avoid subscribing to avoid per-frame re-renders
   const config = useTemplateStore((s) => s.config)
   const templateObjectUrl = useTemplateStore((s) => s.templateObjectUrl)
   const templateType = useTemplateStore((s) => s.config?.templateType)
   const zoom = useEditorStore((s) => s.zoom)
+  const activeTool = useEditorStore((s) => s.activeTool)
 
   // ── Load background image whenever the object URL or PDF bitmap changes ──
   // `config` is excluded from deps — updatePlaceholder creates a new config
@@ -243,7 +254,7 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
         return
       }
 
-      const t = buildTransform(cw, ch, cfg.templateWidth, cfg.templateHeight, currentZoom)
+      const t = buildTransform(cw, ch, cfg.templateWidth, cfg.templateHeight, currentZoom, editorState.panX, editorState.panY)
 
       // ── Draw checkerboard background (for transparency) ──
       const cbSize = 12
@@ -392,19 +403,35 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
   const getTransform = () => {
     const canvas = canvasRef.current
     const cfg = useTemplateStore.getState().config
-    const currentZoom = useEditorStore.getState().zoom
+    const { zoom: currentZoom, panX, panY } = useEditorStore.getState()
     if (!canvas || !cfg) return null
-    return buildTransform(canvas.width, canvas.height, cfg.templateWidth, cfg.templateHeight, currentZoom)
+    return buildTransform(canvas.width, canvas.height, cfg.templateWidth, cfg.templateHeight, currentZoom, panX, panY)
   }
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return
     const { mx, my } = getMousePos(e)
+
+    const editorState = useEditorStore.getState()
+
+    // ── Pan tool ──────────────────────────────────────────────────────────────
+    if (editorState.activeTool === "pan") {
+      panDragRef.current = {
+        startMouseX: mx,
+        startMouseY: my,
+        startPanX: editorState.panX,
+        startPanY: editorState.panY,
+      }
+      canvasRef.current!.style.cursor = "grabbing"
+      return
+    }
+
+    // ── Placeholder tool ──────────────────────────────────────────────────────
     const t = getTransform()
     if (!t) return
 
     const { config: cfg } = useTemplateStore.getState()
-    const { selectedId } = useEditorStore.getState()
+    const { selectedId } = editorState
     if (!cfg) return
 
     const placeholders = cfg.placeholders
@@ -457,7 +484,6 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
     // 3. Start drawing a new placeholder
     useEditorStore.getState().select(null)
     const { normX, normY } = toNorm(mx, my, t)
-    // Only draw within template bounds
     const clampedX = Math.max(0, Math.min(1, normX))
     const clampedY = Math.max(0, Math.min(1, normY))
     useEditorStore.getState().startDrawing(clampedX, clampedY)
@@ -466,6 +492,24 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const { mx, my } = getMousePos(e)
+
+    // ── Pan drag ──────────────────────────────────────────────────────────────
+    if (panDragRef.current) {
+      const drag = panDragRef.current
+      useEditorStore.getState().setPan(
+        drag.startPanX + (mx - drag.startMouseX),
+        drag.startPanY + (my - drag.startMouseY)
+      )
+      return
+    }
+
+    // Hover cursor for pan tool (no drag active)
+    if (useEditorStore.getState().activeTool === "pan") {
+      canvasRef.current!.style.cursor = "grab"
+      return
+    }
+
+    // ── Placeholder tool ──────────────────────────────────────────────────────
     const t = getTransform()
     if (!t) return
 
@@ -501,7 +545,7 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
       return
     }
 
-    // Update cursor based on hover
+    // Hover cursor for placeholder tool
     if (cfg && selectedId) {
       const selected = cfg.placeholders.find((p) => p.id === selectedId)
       if (selected) {
@@ -530,6 +574,13 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
   }
 
   const handleMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    // End pan drag
+    if (panDragRef.current) {
+      panDragRef.current = null
+      canvasRef.current!.style.cursor = "grab"
+      return
+    }
+
     const state = useEditorStore.getState()
     const { mode } = state
 
@@ -573,6 +624,11 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
   }
 
   const handleMouseLeave = () => {
+    if (panDragRef.current) {
+      panDragRef.current = null
+      return
+    }
+
     const state = useEditorStore.getState()
     if (state.mode === "drawing") {
       const rect = state.finishDrawing()
@@ -635,7 +691,7 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
         onKeyDown={handleKeyDown}
         onWheel={handleWheel}
         className="absolute inset-0 w-full h-full focus:outline-none"
-        style={{ cursor: config ? "crosshair" : "default" }}
+        style={{ cursor: activeTool === "pan" ? "grab" : (config ? "crosshair" : "default") }}
       />
 
       {/* Zoom indicator */}

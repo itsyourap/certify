@@ -18,6 +18,8 @@ interface ResizeOrigin {
 interface EditorStore {
   selectedId: string | null
   mode: EditorMode
+  /** Active canvas tool: 'pan' moves the view; 'placeholder' draws/edits placeholders */
+  activeTool: "pan" | "placeholder"
   zoom: number
   panX: number
   panY: number
@@ -32,6 +34,7 @@ interface EditorStore {
 
   select: (id: string | null) => void
   setMode: (mode: EditorMode) => void
+  setActiveTool: (tool: "pan" | "placeholder") => void
   setZoom: (zoom: number) => void
   setPan: (x: number, y: number) => void
   startDrawing: (normX: number, normY: number) => void
@@ -50,6 +53,7 @@ const MIN_PLACEHOLDER_SIZE = 0.01 // 1% of template dimension
 export const useEditorStore = create<EditorStore>((set, get) => ({
   selectedId: null,
   mode: "idle",
+  activeTool: "pan",
   zoom: 1,
   panX: 0,
   panY: 0,
@@ -63,6 +67,16 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   select: (id) => set({ selectedId: id }),
 
   setMode: (mode) => set({ mode }),
+
+  setActiveTool: (tool) =>
+    set({
+      activeTool: tool,
+      mode: "idle",
+      dragOffset: null,
+      resizeHandle: null,
+      resizeOrigin: null,
+      interactionStart: null,
+    }),
 
   setZoom: (zoom) => set({ zoom: Math.max(0.1, Math.min(5, zoom)) }),
 
@@ -124,6 +138,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     set({
       selectedId: null,
       mode: "idle",
+      activeTool: "pan",
       zoom: 1,
       panX: 0,
       panY: 0,
