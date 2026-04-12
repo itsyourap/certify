@@ -10,6 +10,7 @@
     "copy-wasm": "mkdir -p public/wasm && cp node_modules/canvaskit-wasm/bin/canvaskit.wasm public/wasm/canvaskit.wasm"
   },
   "dependencies": {
+    "@fontsource/noto-sans": "^5.2.10",
     "canvaskit-wasm": "^0.41.1",
     "jszip": "^3.10.1",
     "next": "16.2.3",

@@ -20,7 +20,10 @@ function sendProgress(current: number, total: number): void {
 
 function sendComplete(zipData: ArrayBuffer): void {
   const msg: WorkerCompleteMessage = { type: "complete", zipData }
-  self.postMessage(msg, [zipData])
+  // Transfer the ArrayBuffer back to avoid copying — type cast required because
+  // TypeScript libs resolve self as Window instead of DedicatedWorkerGlobalScope
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ;(self as any).postMessage(msg, [zipData])
 }
 
 function sendError(message: string): void {

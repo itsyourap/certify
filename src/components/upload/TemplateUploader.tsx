@@ -43,18 +43,19 @@ async function renderPdfFirstPage(file: File): Promise<{
   const page = await pdf.getPage(1)
   const viewport = page.getViewport({ scale: 1 })
 
-  // Render at 2× for sharpness
+  // Render at 2× for sharpness using a regular HTMLCanvasElement (pdfjs-dist v5 requires it)
   const scale = 2
   const scaledViewport = page.getViewport({ scale })
-  const offscreen = new OffscreenCanvas(scaledViewport.width, scaledViewport.height)
-  const ctx = offscreen.getContext("2d")!
+  const canvas = document.createElement("canvas")
+  canvas.width = scaledViewport.width
+  canvas.height = scaledViewport.height
 
   await page.render({
-    canvasContext: ctx as unknown as CanvasRenderingContext2D,
+    canvas,
     viewport: scaledViewport,
   }).promise
 
-  const bitmap = offscreen.transferToImageBitmap()
+  const bitmap = await createImageBitmap(canvas)
   return { width: viewport.width, height: viewport.height, bitmap }
 }
 
