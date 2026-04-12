@@ -5,23 +5,18 @@ import type { Placeholder, ResizeHandle } from "@certify/types"
 import { useTemplateStore } from "@certify/lib/store/templateStore"
 import { useEditorStore } from "@certify/lib/store/editorStore"
 import { useFontStore } from "@certify/lib/store/fontStore"
+import { useCsvStore } from "@certify/lib/store/csvStore"
 import { computeTextLayout } from "@certify/lib/rendering/textLayout"
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const HANDLE_SIZE = 8
-const PLACEHOLDER_COLORS = [
-  "rgba(59,130,246,0.25)",
-  "rgba(16,185,129,0.25)",
-  "rgba(245,158,11,0.25)",
-  "rgba(239,68,68,0.25)",
-  "rgba(139,92,246,0.25)",
-  "rgba(236,72,153,0.25)",
-]
-const PLACEHOLDER_STROKE_COLORS = [
-  "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899",
-]
-const SELECTED_STROKE = "#2563eb"
+// Placeholder colors keyed by CSV-match status, with separate selected variants
+const PH_FILL     = { none: "rgba(59,130,246,0.22)", hit: "rgba(34,197,94,0.22)",  miss: "rgba(239,68,68,0.22)"  }
+const PH_FILL_SEL = { none: "rgba(59,130,246,0.35)", hit: "rgba(34,197,94,0.35)",  miss: "rgba(239,68,68,0.35)"  }
+const PH_STROKE   = { none: "#3b82f6",               hit: "#16a34a",               miss: "#dc2626"               }
+const PH_STROKE_SEL = { none: "#2563eb",             hit: "#15803d",               miss: "#b91c1c"               }
+const PH_LABEL    = { none: "#2563eb",               hit: "#15803d",               miss: "#b91c1c"               }
 const HANDLE_FILL = "#ffffff"
 const DRAWING_FILL = "rgba(59,130,246,0.12)"
 const DRAWING_STROKE = "#3b82f6"
@@ -281,6 +276,9 @@ export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
 
       const cfg = useTemplateStore.getState().config
       const editorState = useEditorStore.getState()
+      const csvHeaders = useCsvStore.getState().data
+        ? new Set(useCsvStore.getState().data!.headers)
+        : null
       const currentZoom = editorState.zoom
 
       const isDark = document.documentElement.classList.contains("dark")
@@ -334,24 +332,30 @@ export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
 
       for (let i = 0; i < placeholders.length; i++) {
         const p = placeholders[i]
-        const colorIdx = i % PLACEHOLDER_COLORS.length
+        // Determine CSV match status for this placeholder
+        const status: "none" | "hit" | "miss" =
+          csvHeaders === null ? "none"
+          : csvHeaders.has(p.name) ? "hit"
+          : "miss"
         const { cx: px, cy: py } = toCanvas(p.x, p.y, t)
         const pw = p.width * t.displayW
         const ph = p.height * t.displayH
 
         const isSelected = p.id === selectedId
 
-        ctx.fillStyle = isSelected ? "rgba(59,130,246,0.18)" : PLACEHOLDER_COLORS[colorIdx]
+        const activeStroke = isSelected ? PH_STROKE_SEL[status] : PH_STROKE[status]
+
+        ctx.fillStyle = isSelected ? PH_FILL_SEL[status] : PH_FILL[status]
         ctx.fillRect(px, py, pw, ph)
 
-        ctx.strokeStyle = isSelected ? SELECTED_STROKE : PLACEHOLDER_STROKE_COLORS[colorIdx]
+        ctx.strokeStyle = activeStroke
         ctx.lineWidth = isSelected ? 2 : 1
         ctx.setLineDash(isSelected ? [] : [4, 3])
         ctx.strokeRect(px, py, pw, ph)
         ctx.setLineDash([])
 
         // Label
-        ctx.fillStyle = isSelected ? SELECTED_STROKE : PLACEHOLDER_STROKE_COLORS[colorIdx]
+        ctx.fillStyle = PH_LABEL[status]
         ctx.font = "bold 11px system-ui"
         ctx.textAlign = "left"
         ctx.textBaseline = "top"
@@ -366,7 +370,7 @@ export function CanvasEditor({ pdfBitmaps }: CanvasEditorProps) {
             const hs = HANDLE_SIZE
             ctx.fillStyle = HANDLE_FILL
             ctx.fillRect(pos.cx - hs / 2, pos.cy - hs / 2, hs, hs)
-            ctx.strokeStyle = SELECTED_STROKE
+            ctx.strokeStyle = activeStroke
             ctx.lineWidth = 1.5
             ctx.strokeRect(pos.cx - hs / 2, pos.cy - hs / 2, hs, hs)
           }
