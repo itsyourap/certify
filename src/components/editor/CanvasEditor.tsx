@@ -179,8 +179,12 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
   const zoom = useEditorStore((s) => s.zoom)
 
   // ── Load background image whenever the object URL or PDF bitmap changes ──
+  // `config` is excluded from deps — updatePlaceholder creates a new config
+  // object on every call, so including it would reload the background on
+  // every drag event. hasConfig covers the null → non-null transition.
+  const hasConfig = !!config
   useEffect(() => {
-    if (!config) { bgRef.current = null; return }
+    if (!hasConfig) { bgRef.current = null; return }
 
     if (templateType === "pdf" && pdfBitmap) {
       bgRef.current = pdfBitmap
@@ -192,7 +196,7 @@ export function CanvasEditor({ pdfBitmap }: CanvasEditorProps) {
       img.onload = () => { bgRef.current = img }
       img.src = templateObjectUrl
     }
-  }, [templateObjectUrl, pdfBitmap, templateType, config])
+  }, [templateObjectUrl, pdfBitmap, templateType, hasConfig])
 
   // ── ResizeObserver to keep canvas pixel size in sync with container ──
   useEffect(() => {

@@ -10,8 +10,11 @@ import type { Placeholder } from "@certify/types"
 
 export function PropertyPanel() {
   const selectedId = useEditorStore((s) => s.selectedId)
-  const placeholders = useTemplateStore((s) => s.config?.placeholders ?? [])
-  const selected = placeholders.find((p) => p.id === selectedId)
+  // Do NOT use `s.config?.placeholders ?? []` — the `?? []` creates a new
+  // array reference on every getSnapshot call when config is null, which
+  // causes useSyncExternalStore to loop endlessly.
+  const config = useTemplateStore((s) => s.config)
+  const selected = config?.placeholders.find((p) => p.id === selectedId) ?? null
 
   const update = (updates: Partial<Omit<Placeholder, "id">>) => {
     if (selectedId) useTemplateStore.getState().updatePlaceholder(selectedId, updates)
