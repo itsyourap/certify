@@ -1,0 +1,310 @@
+"use client"
+
+import { useRef, useState } from "react"
+import { useTemplateStore } from "@certify/lib/store/templateStore"
+import { useCsvStore } from "@certify/lib/store/csvStore"
+import { getFontPath } from "@certify/lib/rendering/fontMap"
+import { Button } from "@certify/components/ui/Button"
+import type { OutputFormat, WorkerOutboundMessage } from "@certify/types"
+
+type Phase = "idle" | "generating" | "complete" | "error"
+
+interface GenerationDialogProps {
+  open: boolean
+  onClose: () => void
+}
+
+export function GenerationDialog({ open, onClose }: GenerationDialogProps) {
+  const [phase, setPhase] = useState<Phase>("idle")
+  const [format, setFormat] = useState<OutputFormat>("png")
+  const [progress, setProgress] = useState({ current: 0, total: 0 })
+  const [errorMsg, setErrorMsg] = useState("")
+  const [zipData, setZipData] = useState<ArrayBuffer | null>(null)
+
+  const workerRef = useRef<Worker | null>(null)
+
+  const handleClose = () => {
+    workerRef.current?.terminate()
+    workerRef.current = null
+    setPhase("idle")
+    setProgress({ current: 0, total: 0 })
+    setZipData(null)
+    setErrorMsg("")
+    onClose()
+  }
+
+  const startGeneration = async () => {
+    const config = useTemplateStore.getState().config
+    const templateFile = useTemplateStore.getState().templateFile
+    const csvData = useCsvStore.getState().data
+
+    if (!config || !templateFile || !csvData || csvData.rows.length === 0) return
+
+    setPhase("generating")
+    setProgress({ current: 0, total: csvData.rows.length })
+
+    try {
+      // Fetch font ArrayBuffers for each unique fontFamily in placeholders
+      const uniqueFamilies = [...new Set(config.placeholders.map((p) => p.fontFamily))]
+      const fonts: Record<string, ArrayBuffer> = {}
+
+      for (const family of uniqueFamilies) {
+        try {
+          const path = getFontPath(family)
+          const resp = await fetch(path)
+          if (resp.ok) {
+            fonts[family] = await resp.arrayBuffer()
+          }
+        } catch {
+          // Skip fonts that fail to load — CanvasKit will use its default
+        }
+      }
+
+      // Read template file as ArrayBuffer
+      const templateImageData = await templateFile.arrayBuffer()
+
+      // Create the worker
+      const worker = new Worker(
+        new URL("@certify/workers/generateWorker.ts", import.meta.url)
+      )
+      workerRef.current = worker
+
+      worker.onmessage = (e: MessageEvent<WorkerOutboundMessage>) => {
+        const msg = e.data
+        if (msg.type === "progress") {
+          setProgress({ current: msg.current, total: msg.total })
+        } else if (msg.type === "complete") {
+          setZipData(msg.zipData)
+          setPhase("complete")
+          worker.terminate()
+          workerRef.current = null
+        } else if (msg.type === "error") {
+          setErrorMsg(msg.message)
+          setPhase("error")
+          worker.terminate()
+          workerRef.current = null
+        }
+      }
+
+      worker.onerror = (e) => {
+        setErrorMsg(e.message || "Worker crashed")
+        setPhase("error")
+        worker.terminate()
+        workerRef.current = null
+      }
+
+      worker.postMessage(
+        {
+          type: "generate",
+          templateConfig: config,
+          templateImageData,
+          csvRows: csvData.rows,
+          outputFormat: format,
+          fonts,
+        },
+        [templateImageData]
+      )
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to start generation")
+      setPhase("error")
+    }
+  }
+
+  const downloadZip = () => {
+    if (!zipData) return
+    const blob = new Blob([zipData], { type: "application/zip" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = "certificates.zip"
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  }
+
+  const pct = progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0
+
+  if (!open) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        onClick={phase === "generating" ? undefined : handleClose}
+      />
+
+      {/* Dialog */}
+      <div className="relative z-10 w-full max-w-md mx-4 bg-white rounded-xl shadow-2xl overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+          <h2 className="text-base font-semibold text-gray-900">
+            Generate Certificates
+          </h2>
+          {phase !== "generating" && (
+            <button
+              onClick={handleClose}
+              className="text-gray-400 hover:text-gray-600 transition-colors"
+              aria-label="Close"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          )}
+        </div>
+
+        <div className="px-5 py-5 space-y-4">
+          {/* IDLE phase */}
+          {phase === "idle" && (
+            <>
+              <div>
+                <p className="text-sm text-gray-600 mb-3">
+                  {(() => {
+                    const rows = useCsvStore.getState().data?.rows.length ?? 0
+                    const phs = useTemplateStore.getState().config?.placeholders.length ?? 0
+                    return `${rows} certificate${rows !== 1 ? "s" : ""} · ${phs} placeholder${phs !== 1 ? "s" : ""}`
+                  })()}
+                </p>
+              </div>
+
+              {/* Format selection */}
+              <fieldset>
+                <legend className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+                  Output format
+                </legend>
+                <div className="flex gap-3">
+                  {(["png", "pdf"] as OutputFormat[]).map((f) => (
+                    <label key={f} className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="format"
+                        value={f}
+                        checked={format === f}
+                        onChange={() => setFormat(f)}
+                        className="text-blue-600 focus:ring-blue-500"
+                      />
+                      <span className="text-sm font-medium text-gray-700 uppercase">{f}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              {format === "png" && (
+                <p className="text-xs text-gray-400 bg-gray-50 rounded-md px-3 py-2">
+                  Images are generated at the original template resolution using Skia WASM (CanvasKit).
+                </p>
+              )}
+              {format === "pdf" && (
+                <p className="text-xs text-gray-400 bg-gray-50 rounded-md px-3 py-2">
+                  Text is embedded directly into a copy of the template PDF using pdf-lib.
+                </p>
+              )}
+
+              <Button variant="primary" className="w-full" onClick={startGeneration}>
+                Start Generation
+              </Button>
+            </>
+          )}
+
+          {/* GENERATING phase */}
+          {phase === "generating" && (
+            <>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-700">Generating…</span>
+                  <span className="font-mono text-gray-900">
+                    {progress.current} / {progress.total}
+                  </span>
+                </div>
+
+                {/* Progress bar */}
+                <div className="relative h-3 bg-gray-100 rounded-full overflow-hidden">
+                  <div
+                    className="absolute inset-y-0 left-0 bg-blue-500 rounded-full transition-all duration-300"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+
+                <p className="text-xs text-gray-500 text-center">{pct}% complete</p>
+              </div>
+
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => {
+                  workerRef.current?.terminate()
+                  workerRef.current = null
+                  setPhase("idle")
+                  setProgress({ current: 0, total: 0 })
+                }}
+              >
+                Cancel
+              </Button>
+            </>
+          )}
+
+          {/* COMPLETE phase */}
+          {phase === "complete" && (
+            <>
+              <div className="flex flex-col items-center gap-3 py-2">
+                <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
+                  <svg className="w-6 h-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <p className="text-sm font-medium text-gray-900">
+                  {progress.total} certificate{progress.total !== 1 ? "s" : ""} ready
+                </p>
+              </div>
+
+              <Button variant="primary" className="w-full" onClick={downloadZip}>
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Download ZIP
+              </Button>
+
+              <Button variant="ghost" className="w-full" onClick={handleClose}>
+                Close
+              </Button>
+            </>
+          )}
+
+          {/* ERROR phase */}
+          {phase === "error" && (
+            <>
+              <div className="flex flex-col items-center gap-3 py-2">
+                <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
+                  <svg className="w-6 h-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                      d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <p className="text-sm font-medium text-gray-900">Generation failed</p>
+                <p className="text-xs text-red-600 text-center bg-red-50 rounded-md px-3 py-2 max-w-full break-words">
+                  {errorMsg}
+                </p>
+              </div>
+
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() => setPhase("idle")}
+                >
+                  Try Again
+                </Button>
+                <Button variant="ghost" className="flex-1" onClick={handleClose}>
+                  Close
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
